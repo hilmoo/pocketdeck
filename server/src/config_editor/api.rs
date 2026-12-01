@@ -9,7 +9,7 @@ use super::{
     EditorState,
 };
 use crate::{
-    deck::{self, ActionSpec, DeckConfig, WidgetKind},
+    deck::{self, ActionSpec, DeckConfig, WidgetKind, FONT_SCALE_PERCENT_RANGE},
     mirror::{Preset, SETTING_RANGES},
 };
 
@@ -74,6 +74,7 @@ pub async fn schema() -> Response {
         "actions": deck::action_schema(),
         "hotkey": { "keys": deck::hotkey_key_names(), "modifiers": deck::hotkey_modifier_names() },
         "state_sources": states,
+        "font_scale_percent": { "min": FONT_SCALE_PERCENT_RANGE.start(), "max": FONT_SCALE_PERCENT_RANGE.end() },
         "widget_formats": { "clock": WidgetKind::Clock.formats(), "date": WidgetKind::Date.formats() },
         "mirror": { "presets": presets, "ranges": SETTING_RANGES },
         "restart_required_fields": RESTART_REQUIRED_FIELDS,

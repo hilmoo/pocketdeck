@@ -18,5 +18,5 @@
 .tile.back { flex-direction: row; gap: 4px; }
 .tile.back .label { padding: 0; }
 .tile.readout { container-type: size; cursor: default; user-select: none; }
-.readout-value { font-size: clamp(1rem, min(26cqh, 20cqw), 6rem); font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; text-align: center; padding: 0 8px; }
-.tile.date .readout-value { font-size: clamp(0.875rem, min(18cqh, 11cqw), 3rem); }
+.readout-value { font-size: calc(clamp(1rem, min(26cqh, 20cqw), 6rem) * var(--font-scale, 1)); font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; text-align: center; padding: 0 8px; }
+.tile.date .readout-value { font-size: calc(clamp(0.875rem, min(18cqh, 11cqw), 3rem) * var(--font-scale, 1)); }

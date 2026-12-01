@@ -13,6 +13,7 @@ export function readoutTile(config, className) {
   const tile = document.createElement("div");
   tile.className = `tile readout ${className}`;
   if (config.color) tile.style.setProperty("--tile-color", config.color);
+  if (config.font_scale) tile.style.setProperty("--font-scale", config.font_scale / 100);
   const value = document.createElement("span");
   value.className = "readout-value";
   tile.append(value);

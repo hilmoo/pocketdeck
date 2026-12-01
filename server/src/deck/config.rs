@@ -99,6 +99,8 @@ impl WidgetKind {
     }
 }
 
+pub const FONT_SCALE_PERCENT_RANGE: std::ops::RangeInclusive<u32> = 25..=400;
+
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
 #[serde(deny_unknown_fields)]
 pub struct ButtonConfig {
@@ -107,6 +109,8 @@ pub struct ButtonConfig {
     pub widget: WidgetKind,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub format: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub font_scale: Option<u32>,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub label: String,
     #[serde(skip_serializing_if = "Option::is_none")]

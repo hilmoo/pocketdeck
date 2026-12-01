@@ -71,6 +71,7 @@ A `[[page.button]]` with a `widget` shows information instead of running anythin
 id = "clock"
 widget = "clock"       # "clock" or "date"; omit for a normal button
 format = "24h"         # clock: 24h (default), 12h, 24h_seconds, 12h_seconds; date: long (default), short, numeric
+font_scale = 150       # text size in percent of the automatic size (25 to 400, default 100)
 ```
 
 They show the phone's own time, date and language, so nothing is sent from the PC. In the settings editor, pick **Clock** or **Date** under Type on any button.

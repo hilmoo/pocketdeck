@@ -4,7 +4,7 @@ use serde::Serialize;
 
 use super::{
     actions::ActionRegistry,
-    config::{ButtonConfig, DeckConfig, PageConfig},
+    config::{ButtonConfig, DeckConfig, PageConfig, FONT_SCALE_PERCENT_RANGE},
     layout,
 };
 use crate::icon_library;
@@ -133,6 +133,12 @@ fn check_display_widget(button: &ButtonConfig, report: &mut impl FnMut(&str, Str
     if let Some(format) = button.format.as_deref().filter(|format| !button.widget.formats().contains(format)) {
         report("format", format!("{name} format {format:?} must be one of {}", button.widget.formats().join(", ")));
     }
+    if let Some(scale) = button.font_scale.filter(|scale| !FONT_SCALE_PERCENT_RANGE.contains(scale)) {
+        report(
+            "font_scale",
+            format!("font_scale {scale} must be between {} and {} (percent)", FONT_SCALE_PERCENT_RANGE.start(), FONT_SCALE_PERCENT_RANGE.end()),
+        );
+    }
 }
 
 fn check_button(
@@ -167,6 +173,9 @@ fn check_button(
     if button.widget.is_button() {
         if button.format.is_some() {
             report("format", "only the clock and date widgets have a format".into());
+        }
+        if button.font_scale.is_some() {
+            report("font_scale", "only the clock and date widgets have a font_scale".into());
         }
     } else {
         check_display_widget(button, &mut report);

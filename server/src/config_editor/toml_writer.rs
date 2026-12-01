@@ -94,6 +94,9 @@ fn button_table(button: &Button) -> Table {
     if let Some(format) = &button.format {
         table.insert("format", string(format));
     }
+    if let Some(scale) = button.font_scale {
+        table.insert("font_scale", Item::Value(i64::from(scale).into()));
+    }
     if !button.label.is_empty() {
         table.insert("label", string(&button.label));
     }

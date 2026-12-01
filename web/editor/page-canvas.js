@@ -29,6 +29,7 @@ function previewConfig(button) {
   return {
     widget: button.widget ?? "button",
     format: button.format,
+    font_scale: button.font_scale,
     id: button.id,
     label: button.label,
     icon: button.icon,

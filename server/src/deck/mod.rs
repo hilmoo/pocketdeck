@@ -16,7 +16,7 @@ use config::ButtonConfig;
 use crate::mirror::MirrorConfig;
 
 pub use actions::{key_names as hotkey_key_names, modifier_names as hotkey_modifier_names, ActionSchema};
-pub use config::{ActionSpec, ButtonConfig as Button, DeckConfig, PageConfig, ServerSettings, WidgetKind};
+pub use config::{ActionSpec, ButtonConfig as Button, DeckConfig, PageConfig, ServerSettings, WidgetKind, FONT_SCALE_PERCENT_RANGE};
 pub use layout::PhoneLayout;
 pub use validation::{validate, ConfigProblem};
 

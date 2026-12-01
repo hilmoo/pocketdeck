@@ -1,7 +1,7 @@
 import { icon } from "/design-system/icon.js";
 import { api } from "./api.js";
 import { actionList, newAction } from "./action-list.js";
-import { decorateProblems, field, iconButton, selectInput, tabs, textInput } from "./controls.js";
+import { decorateProblems, field, iconButton, numberInput, selectInput, tabs, textInput } from "./controls.js";
 import { confirmDialog } from "./dialogs.js";
 import { h } from "./dom.js";
 import { newButtonRect } from "./free-layout.js";
@@ -126,6 +126,7 @@ export function buttonInspector(pageId, buttonId) {
     onChange: (next) =>
       edit("Change widget type", (target) => {
         delete target.format;
+        delete target.font_scale;
         if (next === "button") {
           delete target.widget;
           target.actions = [newAction()];
@@ -147,6 +148,24 @@ export function buttonInspector(pageId, buttonId) {
       onChange: (value) => edit("Change format", (target) => (target.format = value)),
     }),
     { name: "format" },
+  );
+
+  const scaleRange = session.schema.font_scale_percent;
+  const sizeInput = field(
+    "Text size (%)",
+    numberInput({
+      value: button.font_scale,
+      min: scaleRange.min,
+      max: scaleRange.max,
+      step: 10,
+      placeholder: "100",
+      onInput: (value) =>
+        edit("Change text size", (target) => {
+          if (value === undefined) delete target.font_scale;
+          else target.font_scale = Math.round(value);
+        }),
+    }),
+    { name: "font_scale", hint: "Relative to the automatic size, which still follows the tile." },
   );
 
   const behaviour = button.open_page !== undefined ? "page" : "actions";
@@ -282,6 +301,7 @@ export function buttonInspector(pageId, buttonId) {
     h("div", { class: "field" }, h("span", { class: "label" }, "Type"), typeTabs),
     field("Label", labelInput, { name: "label" }),
     isButton ? field("Icon", iconSlot, { name: "icon" }) : formatSelect,
+    isButton ? null : sizeInput,
     field("Colour", h("div", { class: "color-field" }, colorInput, swatches), { name: "color" }),
     isButton ? h("div", { class: "field" }, h("span", { class: "label" }, "Does"), behaviourTabs) : null,
     positionFields,
