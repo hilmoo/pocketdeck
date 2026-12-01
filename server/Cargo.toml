@@ -24,6 +24,10 @@ tracing = "0.1"
 tracing-appender = "0.2.5"
 tracing-subscriber = "0.3"
 tray-icon = "0.27.0"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+rcgen = { version = "0.14", default-features = false, features = ["ring", "pem"] }
+rustls-pki-types = "1"
+axum-server = { version = "0.9.2", default-features = false, features = ["tls-rustls-no-provider"] }
 
 [dependencies.windows]
 version = "0.61"

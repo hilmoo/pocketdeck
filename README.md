@@ -25,7 +25,7 @@ The server runs in the system tray (no console). Left-click the icon (or choose 
 
 Started without arguments, the server uses `%LOCALAPPDATA%\PocketDeck\pocketdeck.toml` and creates it from `config/example.toml` if it is missing. Pass a path to use another file; that file must exist, so copy `config/example.toml` first (your own `pocketdeck.toml` is git-ignored).
 
-Install the phone app with `cd android && ./gradlew installDebug`, then open it. It finds the PC automatically; the PC and phone must be on the same Wi-Fi. You can also open `http://<pc-ip>:8787` in any phone browser.
+Install the phone app with `cd android && ./gradlew installDebug`, then open it. It finds the PC automatically; the PC and phone must be on the same Wi-Fi. You can also open `https://<pc-ip>:8787` in any phone browser; it will warn about the self-signed certificate.
 
 The first time a phone connects it asks for a pairing code. Right-click the tray icon, choose **Pair a phone…**, and type the 6-digit code it shows. Each phone pairs once; see [Security](#security).
 
@@ -111,7 +111,7 @@ The settings editor is served only on `127.0.0.1` on a random port and is never 
 
 Phones must pair before they can see or press anything. The tray's **Pair a phone…** shows a random 6-digit code that works once, expires after two minutes and is burned after five wrong guesses. Entering it on the phone trades it for a long random session token, kept in an `HttpOnly`, `SameSite=Strict` cookie. The server stores only a hash of each token in `%LOCALAPPDATA%\PocketDeck\paired-devices.json`. Without a valid cookie the deck WebSocket answers 401, and requests whose `Origin` differs from the `Host` are refused, so other websites cannot drive it from a phone browser. **Forget all paired phones** in the tray revokes every session at once and disconnects them within a second.
 
-The connection is plain HTTP, so on an untrusted network someone who can sniff traffic could still read the session cookie. Pair only on a network you trust, or set `bind` to a specific address. The phone only ever sends a button id, never a command, so the config stays the single source of truth.
+The connection is HTTPS with a self-signed certificate that the server creates once in `%LOCALAPPDATA%\PocketDeck`. The Android app does not rely on certificate authorities: the first time it sees a PC it shows the certificate fingerprint and asks you to trust it. Compare it with the fingerprint in the **Pair a phone…** dialog, since that comparison is what rules out someone impersonating your PC on the Wi-Fi. The app then pins that certificate and warns if it ever changes. Deleting `tls-cert.pem` and `tls-key.pem` makes the server create a new certificate that phones must trust again. The phone only ever sends a button id, never a command, so the config stays the single source of truth.
 
 ## Extending
 

@@ -133,7 +133,7 @@ fn to_hex(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
-fn random_hex(len: usize) -> anyhow::Result<String> {
+pub(crate) fn random_hex(len: usize) -> anyhow::Result<String> {
     let mut bytes = vec![0u8; len];
     getrandom::fill(&mut bytes).map_err(|err| anyhow::anyhow!("no random numbers available: {err}"))?;
     Ok(to_hex(&bytes))

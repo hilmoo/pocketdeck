@@ -73,7 +73,7 @@ async fn pair(State(pairing): State<Arc<Pairing>>, headers: HeaderMap, Json(requ
     match pairing.redeem(&request.code) {
         Some(token) => {
             tracing::info!("a phone paired");
-            let cookie = format!("{SESSION_COOKIE}={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age={SESSION_COOKIE_MAX_AGE_SECS}");
+            let cookie = format!("{SESSION_COOKIE}={token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age={SESSION_COOKIE_MAX_AGE_SECS}");
             let cookie = HeaderValue::from_str(&cookie).expect("tokens are hex");
             (StatusCode::NO_CONTENT, [(header::SET_COOKIE, cookie)]).into_response()
         }
@@ -111,7 +111,7 @@ mod tests {
         let response = app.clone().oneshot(pair_request(&code.digits)).await.unwrap();
         assert_eq!(response.status(), StatusCode::NO_CONTENT);
         let cookie = response.headers()[header::SET_COOKIE].to_str().unwrap().to_owned();
-        assert!(cookie.contains("HttpOnly") && cookie.contains("SameSite=Strict"));
+        assert!(cookie.contains("HttpOnly") && cookie.contains("Secure") && cookie.contains("SameSite=Strict"));
         let session = cookie.split(';').next().unwrap().to_owned();
         let status = app
             .oneshot(Request::get("/auth/status").header(header::COOKIE, session).body(Body::empty()).unwrap())

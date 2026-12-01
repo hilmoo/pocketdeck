@@ -5,4 +5,9 @@
     <string name="not_found">No PocketDeck server found.\nMake sure it is running on your PC and both are on the same Wi-Fi.</string>
     <string name="lost">Lost connection to your PC.\nReconnecting…</string>
     <string name="try_again">Try again</string>
+    <string name="trust_title">Trust this PC?</string>
+    <string name="trust_new_message">PocketDeck found %1$s.\n\nIts fingerprint is:\n%2$s\n\nTrust it only if the PC shows the same fingerprint when you choose Pair a phone.</string>
+    <string name="trust_changed_message">The certificate of %1$s changed. This happens when PocketDeck is reinstalled, but it can also mean someone on this network is impersonating your PC.\n\nNew fingerprint:\n%2$s\n\nTrust it only if the PC shows the same fingerprint.</string>
+    <string name="trust">Trust</string>
+    <string name="cancel">Cancel</string>
 </resources>

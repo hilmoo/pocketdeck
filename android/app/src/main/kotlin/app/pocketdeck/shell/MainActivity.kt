@@ -2,6 +2,7 @@ package app.pocketdeck.shell
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.AlertDialog
 import android.graphics.Color
 import android.os.Bundle
 import android.os.Handler
@@ -10,7 +11,9 @@ import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.view.WindowManager
+import android.net.http.SslError
 import android.webkit.CookieManager
+import android.webkit.SslErrorHandler
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -25,6 +28,8 @@ class MainActivity : Activity() {
     private lateinit var webView: WebView
     private lateinit var status: ConnectionStatusView
     private lateinit var store: LastServerStore
+    private lateinit var pins: CertificatePins
+    private var prompt: AlertDialog? = null
     private var discovery: ServerDiscovery? = null
     private var attempt = 0
     private var current: Server? = null
@@ -34,6 +39,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         store = LastServerStore(this)
+        pins = CertificatePins(this)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.BLACK))
         window.setDecorFitsSystemWindows(false)
@@ -64,7 +70,7 @@ class MainActivity : Activity() {
         if (server == null) {
             connect()
         } else {
-            Thread { if (!server.isReachable()) main.post { onConnectionLost() } }.start()
+            Thread { if (server.probe() == null) main.post { onConnectionLost() } }.start()
         }
     }
 
@@ -73,6 +79,7 @@ class MainActivity : Activity() {
         CookieManager.getInstance().flush()
         discovery?.stop()
         main.removeCallbacksAndMessages(null)
+        prompt?.dismiss()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -105,9 +112,30 @@ class MainActivity : Activity() {
 
     private fun offer(forAttempt: Int, server: Server) {
         Thread {
-            if (!server.isReachable()) return@Thread
-            main.post { if (forAttempt == attempt && current == null) open(server) }
+            val seen = server.probe() ?: return@Thread
+            main.post {
+                if (forAttempt != attempt || current != null) return@post
+                when (pins.check(server.host, seen)) {
+                    PinCheck.Trusted -> open(server)
+                    PinCheck.FirstContact -> askToTrust(forAttempt, server, seen, R.string.trust_new_message)
+                    PinCheck.Changed -> askToTrust(forAttempt, server, seen, R.string.trust_changed_message)
+                }
+            }
         }.start()
+    }
+
+    private fun askToTrust(forAttempt: Int, server: Server, seen: CertificateFingerprint, messageRes: Int) {
+        if (prompt?.isShowing == true) return
+        prompt = AlertDialog.Builder(this)
+            .setTitle(R.string.trust_title)
+            .setMessage(getString(messageRes, server.host, seen.short))
+            .setCancelable(false)
+            .setPositiveButton(R.string.trust) { _, _ ->
+                pins.pin(server.host, seen)
+                if (forAttempt == attempt && current == null) open(server)
+            }
+            .setNegativeButton(R.string.cancel) { _, _ -> status.showNotFound() }
+            .show()
     }
 
     private fun open(server: Server) {
@@ -130,6 +158,12 @@ class MainActivity : Activity() {
     private inner class DeckWebViewClient : WebViewClient() {
         override fun onPageFinished(view: WebView, url: String) {
             if (url == current?.baseUrl) status.hide()
+        }
+
+        override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {
+            val presented = error.certificate.x509Certificate
+            val pinned = current?.let { pins.pinned(it.host) }
+            if (presented != null && pinned == CertificateFingerprint.of(presented)) handler.proceed() else handler.cancel()
         }
 
         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {

@@ -20,7 +20,10 @@ use crate::{
     mirror::Mirrors,
     notice::Notice,
     pairing::{self, Pairing},
+    tls::Identity,
 };
+
+const SHUTDOWN_GRACE: std::time::Duration = std::time::Duration::from_secs(2);
 
 #[derive(RustEmbed)]
 #[folder = "../web"]
@@ -34,19 +37,24 @@ pub struct Hub {
     pub pairing: Arc<Pairing>,
 }
 
-pub async fn serve(hub: Hub, settings: ServerSettings, quit: Arc<Notify>) -> anyhow::Result<()> {
+pub async fn serve(hub: Hub, settings: ServerSettings, quit: Arc<Notify>, identity: &Identity) -> anyhow::Result<()> {
     let hub = Arc::new(hub);
     let app = router(hub.clone());
-    let listener = tokio::net::TcpListener::bind((settings.bind, settings.port)).await?;
-    tracing::info!("listening on http://{}", listener.local_addr()?);
-    axum::serve(listener, app)
-        .with_graceful_shutdown(async move {
+    let tls = identity.rustls_config().await?;
+    let handle = axum_server::Handle::new();
+    tokio::spawn({
+        let handle = handle.clone();
+        async move {
             tokio::select! {
                 _ = tokio::signal::ctrl_c() => {}
                 _ = quit.notified() => {}
             }
-        })
-        .await?;
+            handle.graceful_shutdown(Some(SHUTDOWN_GRACE));
+        }
+    });
+    let address = std::net::SocketAddr::new(settings.bind, settings.port);
+    tracing::info!("listening on https://{address}");
+    axum_server::bind_rustls(address, tls).handle(handle).serve(app.into_make_service()).await?;
     hub.mirrors.shutdown();
     Ok(())
 }
@@ -158,7 +166,12 @@ id = \"p\"
         let (notices, _) = broadcast::channel(1);
         let hub = Hub { deck: deck_rx, notices, mirrors: Mirrors::new([]), pairing: test_pairing() };
         let quit = Arc::new(Notify::new());
-        let server = tokio::spawn(serve(hub, settings, quit.clone()));
+        let identity = Arc::new(Identity::load_or_create().unwrap());
+        let server = tokio::spawn({
+            let identity = identity.clone();
+            let quit = quit.clone();
+            async move { serve(hub, settings, quit, &identity).await }
+        });
         tokio::time::sleep(Duration::from_millis(200)).await;
         quit.notify_one();
         let outcome = tokio::time::timeout(Duration::from_secs(3), server).await;

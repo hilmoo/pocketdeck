@@ -31,13 +31,14 @@ use windows::{
 
 const SHELL_EXECUTE_SUCCESS_THRESHOLD: isize = 32;
 
-use crate::{autostart, error_dialog, logging, pairing::Pairing};
+use crate::{autostart, error_dialog, logging, pairing::Pairing, tls::Identity};
 
 pub struct TrayActions {
     pub config_path: PathBuf,
     pub quit: Arc<Notify>,
     pub settings_url: Arc<OnceLock<String>>,
     pub pairing: Arc<Pairing>,
+    pub identity: Arc<Identity>,
 }
 
 /// Lets another thread end the tray's message loop.
@@ -105,7 +106,7 @@ pub fn run(actions: TrayActions) -> anyhow::Result<()> {
         if event.id == ids.open_settings {
             launch_settings(&actions.settings_url);
         } else if event.id == ids.pair_phone {
-            show_pairing_code(&actions.pairing);
+            show_pairing_code(&actions.pairing, &actions.identity);
         } else if event.id == ids.forget_phones {
             confirm_forgotten_phones(&actions.pairing);
         } else if event.id == ids.open_config {
@@ -136,14 +137,18 @@ struct MenuIds {
     quit: tray_icon::menu::MenuId,
 }
 
-fn show_pairing_code(pairing: &Arc<Pairing>) {
+fn show_pairing_code(pairing: &Arc<Pairing>, identity: &Identity) {
     match pairing.start_pairing() {
         Ok(code) => {
             let text = format!(
-                "On your phone, open PocketDeck and enter this code:\n\n{} {}\n\nIt works once and expires in {} minutes.",
+                "On your phone, open PocketDeck and enter this code:\n\n{} {}\n\nIt works once and expires in {} minutes.
+
+The phone shows this PC's fingerprint. It must read:
+{}",
                 &code.digits[..3],
                 &code.digits[3..],
-                code.lifetime.as_secs() / 60
+                code.lifetime.as_secs() / 60,
+                identity.short_fingerprint()
             );
             std::thread::spawn(move || error_dialog::info(&text));
         }

@@ -16,6 +16,7 @@ mod notice;
 mod pairing;
 mod phone_link;
 mod single_instance;
+mod tls;
 mod tray;
 
 use std::{
@@ -44,17 +45,22 @@ fn main() -> ExitCode {
     let quit = Arc::new(Notify::new());
     let settings_url = Arc::new(OnceLock::new());
     let pairing = Arc::new(pairing::Pairing::load_default());
+    tls::install_crypto_provider();
+    let identity = match tls::Identity::load_or_create() {
+        Ok(identity) => Arc::new(identity),
+        Err(err) => return fail(&err),
+    };
     let tray_handle = tray::TrayHandle::for_current_thread();
     let server = std::thread::spawn({
-        let (config_path, quit, settings_url, pairing) =
-            (config_path.clone(), quit.clone(), settings_url.clone(), pairing.clone());
+        let (config_path, quit, settings_url, pairing, identity) =
+            (config_path.clone(), quit.clone(), settings_url.clone(), pairing.clone(), identity.clone());
         move || {
-            let result = run_server(&config_path, quit, &settings_url, pairing);
+            let result = run_server(&config_path, quit, &settings_url, pairing, &identity);
             tray_handle.close();
             result
         }
     });
-    let tray_result = tray::run(tray::TrayActions { config_path, quit: quit.clone(), settings_url, pairing });
+    let tray_result = tray::run(tray::TrayActions { config_path, quit: quit.clone(), settings_url, pairing, identity });
     quit.notify_one();
     let server_result = server.join().unwrap_or_else(|_| Err(anyhow::anyhow!("server thread panicked")));
     match tray_result.and(server_result) {
@@ -93,6 +99,7 @@ fn run_server(
     quit: Arc<Notify>,
     settings_url: &OnceLock<String>,
     pairing: Arc<pairing::Pairing>,
+    identity: &tls::Identity,
 ) -> anyhow::Result<()> {
     tokio::runtime::Builder::new_multi_thread()
         .enable_all()
@@ -110,6 +117,6 @@ fn run_server(
                 .inspect_err(|err| tracing::warn!("mDNS discovery unavailable: {err:#}"))
                 .ok();
             let mirrors = mirror::Mirrors::new(mirror::Preset::ALL);
-            phone_link::serve(phone_link::Hub { deck: deck_rx, notices, mirrors, pairing }, settings, quit).await
+            phone_link::serve(phone_link::Hub { deck: deck_rx, notices, mirrors, pairing }, settings, quit, identity).await
         })
 }
