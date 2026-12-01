@@ -67,10 +67,46 @@ fn default_columns() -> u32 {
     4
 }
 
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum WidgetKind {
+    #[default]
+    Button,
+    Clock,
+    Date,
+}
+
+impl WidgetKind {
+    pub fn is_button(&self) -> bool {
+        *self == Self::Button
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Button => "button",
+            Self::Clock => "clock",
+            Self::Date => "date",
+        }
+    }
+
+    /// The `format` values the widget understands; the first is the default. Empty when it has no formats.
+    pub fn formats(self) -> &'static [&'static str] {
+        match self {
+            Self::Button => &[],
+            Self::Clock => &["24h", "12h", "24h_seconds", "12h_seconds"],
+            Self::Date => &["long", "short", "numeric"],
+        }
+    }
+}
+
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
 #[serde(deny_unknown_fields)]
 pub struct ButtonConfig {
     pub id: String,
+    #[serde(default, skip_serializing_if = "WidgetKind::is_button")]
+    pub widget: WidgetKind,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub format: Option<String>,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub label: String,
     #[serde(skip_serializing_if = "Option::is_none")]

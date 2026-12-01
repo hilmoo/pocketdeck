@@ -11,6 +11,15 @@ import { session, store } from "./session.js";
 import { allButtonIds, findButton, findPage, isAutoId, slugify, uniqueId } from "./store.js";
 
 const SWATCHES = ["#ef4444", "#f97316", "#eab308", "#22c55e", "#14b8a6", "#3b82f6", "#8b5cf6", "#ec4899", "#64748b", "#27272a"];
+const FORMAT_LABELS = {
+  "24h": "24-hour",
+  "12h": "12-hour",
+  "24h_seconds": "24-hour with seconds",
+  "12h_seconds": "12-hour with seconds",
+  long: "Long (Tuesday, 1 December)",
+  short: "Short (Tue, 1 Dec)",
+  numeric: "Numeric (2026-12-01)",
+};
 const HEX_COLOR = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
 
 export function buttonInspector(pageId, buttonId) {
@@ -104,6 +113,40 @@ export function buttonInspector(pageId, buttonId) {
       }),
     ),
     iconButton("x", { title: "Clear colour", onClick: () => edit("Clear colour", (target) => delete target.color) }),
+  );
+
+  const kind = button.widget ?? "button";
+  const typeTabs = tabs({
+    value: kind,
+    options: [
+      { value: "button", label: "Button" },
+      { value: "clock", label: "Clock" },
+      { value: "date", label: "Date" },
+    ],
+    onChange: (next) =>
+      edit("Change widget type", (target) => {
+        delete target.format;
+        if (next === "button") {
+          delete target.widget;
+          target.actions = [newAction()];
+          return;
+        }
+        target.widget = next;
+        target.actions = [];
+        delete target.open_page;
+        delete target.state;
+        delete target.icon;
+      }),
+  });
+  const formatOptions = session.schema.widget_formats[kind] ?? [];
+  const formatSelect = field(
+    "Format",
+    selectInput({
+      value: button.format ?? formatOptions[0],
+      options: formatOptions.map((value) => ({ value, label: FORMAT_LABELS[value] ?? value })),
+      onChange: (value) => edit("Change format", (target) => (target.format = value)),
+    }),
+    { name: "format" },
   );
 
   const behaviour = button.open_page !== undefined ? "page" : "actions";
@@ -231,20 +274,22 @@ export function buttonInspector(pageId, buttonId) {
     "Delete",
   );
 
+  const isButton = kind === "button";
   const root = h(
     "div",
     { class: "inspector-form" },
-    h("h2", { class: "inspector-title" }, "Button"),
+    h("h2", { class: "inspector-title" }, isButton ? "Button" : kind === "clock" ? "Clock" : "Date"),
+    h("div", { class: "field" }, h("span", { class: "label" }, "Type"), typeTabs),
     field("Label", labelInput, { name: "label" }),
-    field("Icon", iconSlot, { name: "icon" }),
+    isButton ? field("Icon", iconSlot, { name: "icon" }) : formatSelect,
     field("Colour", h("div", { class: "color-field" }, colorInput, swatches), { name: "color" }),
-    h("div", { class: "field" }, h("span", { class: "label" }, "Does"), behaviourTabs),
+    isButton ? h("div", { class: "field" }, h("span", { class: "label" }, "Does"), behaviourTabs) : null,
     positionFields,
-    behaviourBody,
-    stateSelect,
+    isButton ? behaviourBody : null,
+    isButton ? stateSelect : null,
     moveSelect,
     h("details", { class: "advanced" }, h("summary", {}, "Advanced"), field("Button id", idInput, { name: "id", hint: "Used internally and for latch state." })),
-    h("div", { class: "inspector-actions" }, testButton, deleteButton),
+    h("div", { class: "inspector-actions" }, isButton ? testButton : null, deleteButton),
   );
   return root;
 }

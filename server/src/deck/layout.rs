@@ -1,7 +1,7 @@
 use anyhow::ensure;
 use serde::Serialize;
 
-use super::config::{ButtonConfig, PageConfig};
+use super::config::{ButtonConfig, PageConfig, WidgetKind};
 use crate::{grid_rect::GridRect, icon_library};
 
 const DEFAULT_PORTRAIT_COLUMNS: u32 = 3;
@@ -42,6 +42,7 @@ pub struct PhoneMirror {
 pub struct PhoneButton {
     pub widget: &'static str,
     pub id: String,
+    pub format: Option<&'static str>,
     pub label: String,
     pub icon: Option<String>,
     pub color: Option<String>,
@@ -56,8 +57,9 @@ impl PhoneButton {
             ensure!(is_hex_color(color), "color {color:?} must look like #rgb or #rrggbb");
         }
         Ok(Self {
-            widget: "button",
+            widget: button.widget.name(),
             id: button.id.clone(),
+            format: chosen_format(button),
             label: button.label.clone(),
             icon: icon_name(button)?,
             color: button.color.clone(),
@@ -111,6 +113,12 @@ impl PhonePage {
     }
 }
 
+fn chosen_format(button: &ButtonConfig) -> Option<&'static str> {
+    let formats = button.widget.formats();
+    let wanted = button.format.as_deref();
+    formats.iter().copied().find(|format| Some(*format) == wanted).or(formats.first().copied())
+}
+
 fn icon_name(button: &ButtonConfig) -> anyhow::Result<Option<String>> {
     let Some(name) = button.icon.as_deref().filter(|name| !name.is_empty()) else {
         return Ok(None);
@@ -136,6 +144,8 @@ mod tests {
     fn icons_must_be_lucide_names() {
         let button = |icon: &str| ButtonConfig {
             id: "a".into(),
+            widget: WidgetKind::Button,
+            format: None,
             label: String::new(),
             icon: Some(icon.into()),
             color: None,
@@ -149,6 +159,27 @@ mod tests {
         assert_eq!(icon_name(&button("")).unwrap(), None);
         assert!(icon_name(&button("🔇")).is_err());
         assert!(icon_name(&button("mute.png")).is_err());
+    }
+
+    #[test]
+    fn widgets_resolve_their_default_format() {
+        let widget = |kind, format: Option<&str>| ButtonConfig {
+            id: "w".into(),
+            widget: kind,
+            format: format.map(str::to_owned),
+            label: String::new(),
+            icon: None,
+            color: None,
+            rect: None,
+            action: None,
+            actions: vec![],
+            open_page: None,
+            state: None,
+        };
+        assert_eq!(chosen_format(&widget(WidgetKind::Clock, None)), Some("24h"));
+        assert_eq!(chosen_format(&widget(WidgetKind::Clock, Some("12h"))), Some("12h"));
+        assert_eq!(chosen_format(&widget(WidgetKind::Date, None)), Some("long"));
+        assert_eq!(chosen_format(&widget(WidgetKind::Button, None)), None);
     }
 
     #[test]

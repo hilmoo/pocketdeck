@@ -1,4 +1,6 @@
 import buttonWidget from "/widgets/button.js";
+import clockWidget from "/widgets/clock.js";
+import dateWidget from "/widgets/date.js";
 import { icon } from "/design-system/icon.js";
 import { tabs } from "./controls.js";
 import { h } from "./dom.js";
@@ -12,11 +14,21 @@ const HEX_COLOR = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
 const previewApi = { send() {}, on() {}, openPage() {}, isConnected: () => false };
 const FRAME_ASPECT = { landscape: 20 / 9, portrait: 9 / 20 };
 
+const previewWidgets = new Map([buttonWidget, clockWidget, dateWidget].map((widget) => [widget.type, widget]));
+const previewCleanups = [];
+
 let orientation = "landscape";
+
+function renderPreview(cell, button) {
+  const config = previewConfig(button);
+  const cleanup = (previewWidgets.get(config.widget) ?? buttonWidget).render(cell, config, previewApi);
+  if (cleanup) previewCleanups.push(cleanup);
+}
 
 function previewConfig(button) {
   return {
-    widget: "button",
+    widget: button.widget ?? "button",
+    format: button.format,
     id: button.id,
     label: button.label,
     icon: button.icon,
@@ -35,6 +47,7 @@ function layoutOf(page, cellCount) {
 }
 
 export function renderCanvas(root, { onAddButton, onReorder }) {
+  previewCleanups.splice(0).forEach((cleanup) => cleanup());
   const { config, selection } = store.state;
   const page = selection.server ? null : findPage(config, selection.page);
   if (!page) {
@@ -94,7 +107,7 @@ function buttonGrid(page, columns, rows, onAddButton, onReorder) {
       dataset: { buttonId: button.id },
       onClick: () => store.select({ page: page.id, button: button.id }),
     });
-    buttonWidget.render(cell, previewConfig(button), previewApi);
+    renderPreview(cell, button);
     grid.append(cell);
   }
   grid.append(
@@ -126,7 +139,7 @@ function freeSurface(page, columns, rows) {
   for (const button of page.button) {
     if (!button.rect) continue;
     const cell = h("div", { class: "cell" });
-    buttonWidget.render(cell, previewConfig(button), previewApi);
+    renderPreview(cell, button);
     widgets.push({ key: `button:${button.id}`, label: `Move ${button.label || button.id}`, rect: button.rect, content: cell, selected: selection.button === button.id });
   }
   for (const widget of widgets) surface.append(freeItem(page, widget, surface, columns, rows));

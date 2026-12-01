@@ -88,6 +88,16 @@ label = "Quiet cmd"
 icon = "terminal"
 action = { type = "command", command = 'echo ok> %TEMP%\pocketdeck-test.txt', hidden = true }
 
+[[page.button]]
+id = "clock"
+widget = "clock"
+format = "24h"
+
+[[page.button]]
+id = "date"
+widget = "date"
+format = "long"
+
 [[page]]
 id = "player_free"
 title = "Player (free layout)"

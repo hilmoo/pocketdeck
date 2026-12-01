@@ -62,6 +62,19 @@ action = { type = "hotkey", keys = "volume_mute" }
 
 `icon` is a bare [Lucide](https://lucide.dev/icons) name (about 1,700 are built in, so the phone needs no internet). Emoji and image files are not supported; an unknown name is rejected with a suggestion. A button with no `icon` shows only its label.
 
+### Clock and date widgets
+
+A `[[page.button]]` with a `widget` shows information instead of running anything. It takes the same `id`, `label`, `color` and (on free-form pages) `rect` as a button, but no action, `open_page`, `state` or `icon`.
+
+```toml
+[[page.button]]
+id = "clock"
+widget = "clock"       # "clock" or "date"; omit for a normal button
+format = "24h"         # clock: 24h (default), 12h, 24h_seconds, 12h_seconds; date: long (default), short, numeric
+```
+
+They show the phone's own time, date and language, so nothing is sent from the PC. In the settings editor, pick **Clock** or **Date** under Type on any button.
+
 A button has exactly one of `action`, `actions = [...]` (run in order, stops at the first failure) or `open_page = "<page id>"` (a folder; pages with `hidden = true` only appear that way).
 
 | Action | Parameters |
@@ -94,7 +107,7 @@ Metrolist draws the miniplayer at 420x240 pixels, so the mirror is soft on a pho
 mirror = { preset = "metrolist", render_scale = 2.0 }   # 1.0 to 4.0; omit for no scaling
 ```
 
-The agent jar is bundled inside `pocketdeck-server.exe` and unpacked to `%LOCALAPPDATA%\PocketDeckgent` when needed, so there is nothing to download. A **JDK** (not just a JRE) must be on `PATH` or in `JAVA_HOME`, because attaching uses its `jdk.attach` module. A running Metrolist keeps the agent version it first loaded, so after updating PocketDeck, restart Metrolist once. If the agent cannot be attached, the mirror still works at normal sharpness and the reason is written to the log.
+The agent jar is bundled inside `pocketdeck-server.exe` and unpacked to `%LOCALAPPDATA%\PocketDeck\agent` when needed, so there is nothing to download. A **JDK** (not just a JRE) must be on `PATH` or in `JAVA_HOME`, because attaching uses its `jdk.attach` module. A running Metrolist keeps the agent version it first loaded, so after updating PocketDeck, restart Metrolist once. If the agent cannot be attached, the mirror still works at normal sharpness and the reason is written to the log.
 
 Building the server yourself: run `cd agent && ./gradlew jar` first, because a release build embeds `agent/build/libs/pocketdeck-agent.jar` and fails without it.
 

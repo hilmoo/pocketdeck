@@ -88,6 +88,12 @@ fn page_table(page: &PageConfig) -> Table {
 fn button_table(button: &Button) -> Table {
     let mut table = Table::new();
     table.insert("id", string(&button.id));
+    if !button.widget.is_button() {
+        table.insert("widget", string(button.widget.name()));
+    }
+    if let Some(format) = &button.format {
+        table.insert("format", string(format));
+    }
     if !button.label.is_empty() {
         table.insert("label", string(&button.label));
     }
@@ -215,6 +221,23 @@ mod tests {
         let text = "[[page]]\nid = \"p\"\n[[page.button]]\nid = \"a\"\nstate = \"latch\"\nactions = [{ type = \"delay\", ms = 5 }, { type = \"command\", command = 'echo x> %TEMP%\\f.txt', hidden = true }]\n[[page.button]]\nid = \"b\"\naction = { type = \"hotkey\", keys = \"ctrl+a\" }\n";
         let expected = "[server]\nbind = \"0.0.0.0\"\nport = 8787\n\n[[page]]\nid = \"p\"\ncolumns = 4\n\n[[page.button]]\nid = \"a\"\nstate = \"latch\"\nactions = [{ type = \"delay\", ms = 5 }, { type = \"command\", command = 'echo x> %TEMP%\\f.txt', hidden = true }]\n\n[[page.button]]\nid = \"b\"\naction = { type = \"hotkey\", keys = \"ctrl+a\" }\n";
         assert_eq!(render(&parse_config(text).unwrap()), expected);
+    }
+
+    #[test]
+    fn display_widgets_keep_their_type_and_format() {
+        let text = "[[page]]
+id = \"p\"
+[[page.button]]
+id = \"c\"
+widget = \"clock\"
+format = \"12h\"
+";
+        let rendered = render(&parse_config(text).unwrap());
+        assert!(rendered.contains("[[page.button]]
+id = \"c\"
+widget = \"clock\"
+format = \"12h\"
+"));
     }
 
     #[test]

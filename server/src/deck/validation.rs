@@ -122,6 +122,19 @@ fn check_free_page(page: &PageConfig, problems: &mut Vec<ConfigProblem>) {
     }
 }
 
+fn check_display_widget(button: &ButtonConfig, report: &mut impl FnMut(&str, String)) {
+    let name = button.widget.name();
+    if !button.all_actions().is_empty() || button.open_page.is_some() {
+        report("actions", format!("a {name} widget cannot have actions or open_page"));
+    }
+    if button.state.is_some() {
+        report("state", format!("a {name} widget cannot have a state"));
+    }
+    if let Some(format) = button.format.as_deref().filter(|format| !button.widget.formats().contains(format)) {
+        report("format", format!("{name} format {format:?} must be one of {}", button.widget.formats().join(", ")));
+    }
+}
+
 fn check_button(
     page: &PageConfig,
     button: &ButtonConfig,
@@ -150,6 +163,14 @@ fn check_button(
             }
             (Some(_), None) => {}
         }
+    }
+    if button.widget.is_button() {
+        if button.format.is_some() {
+            report("format", "only the clock and date widgets have a format".into());
+        }
+    } else {
+        check_display_widget(button, &mut report);
+        return;
     }
     let actions = button.all_actions();
     match (&button.open_page, actions.is_empty()) {
@@ -211,6 +232,37 @@ id = \"a\"
 ");
         let problems = validate(&cfg).unwrap_err();
         assert_eq!(problems[0].to_string(), "button \"a\" on page \"p\": needs action, actions or open_page");
+    }
+
+    #[test]
+    fn clock_and_date_widgets_need_no_action_but_reject_one() {
+        let ok = "[[page]]
+id = \"p\"
+[[page.button]]
+id = \"c\"
+widget = \"clock\"
+format = \"12h\"
+[[page.button]]
+id = \"d\"
+widget = \"date\"
+";
+        assert!(validate(&parse(ok)).is_ok());
+        let bad = "[[page]]
+id = \"p\"
+[[page.button]]
+id = \"c\"
+widget = \"clock\"
+format = \"long\"
+action = { type = \"delay\", ms = 1 }
+[[page.button]]
+id = \"b\"
+format = \"12h\"
+action = { type = \"delay\", ms = 1 }
+";
+        let fields: Vec<_> = validate(&parse(bad)).unwrap_err().into_iter().map(|p| (p.button, p.field)).collect();
+        assert!(fields.contains(&(Some("c".into()), Some("actions".into()))));
+        assert!(fields.contains(&(Some("c".into()), Some("format".into()))));
+        assert!(fields.contains(&(Some("b".into()), Some("format".into()))));
     }
 
     #[test]

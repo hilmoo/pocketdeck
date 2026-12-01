@@ -1,11 +1,13 @@
 import button from "./widgets/button.js";
+import clock from "./widgets/clock.js";
+import date from "./widgets/date.js";
 import mirrorVideo from "./widgets/mirror-video.js";
 import placeholder from "./widgets/placeholder.js";
 import { showPairing } from "./pairing.js";
 import { icon } from "/design-system/icon.js";
 import { createToaster } from "/design-system/toast.js";
 
-const widgets = new Map([button, mirrorVideo].map((w) => [w.type, w]));
+const widgets = new Map([button, clock, date, mirrorVideo].map((w) => [w.type, w]));
 const grid = document.getElementById("grid");
 const nav = document.getElementById("nav");
 const connectionBadge = document.getElementById("status");
@@ -44,6 +46,11 @@ const api = {
     render();
   },
 };
+
+function mount(item, element) {
+  const cleanup = (widgets.get(item.widget) ?? placeholder).render(element, item, api);
+  if (cleanup) widgetCleanups.push(cleanup);
+}
 
 function currentPage() {
   return layout.pages.find((p) => p.id === currentPageId) ?? layout.pages.find((p) => p.id === layout.home);
@@ -125,7 +132,7 @@ function render() {
     ...page.buttons.map((item) => {
       const element = document.createElement("div");
       element.style.display = "contents";
-      (widgets.get(item.widget) ?? placeholder).render(element, item, api);
+      mount(item, element);
       return element;
     }),
   );
@@ -171,7 +178,7 @@ function renderFree(page) {
   }
   for (const item of page.buttons) {
     const element = slot(item.rect);
-    (widgets.get(item.widget) ?? placeholder).render(element, item, api);
+    mount(item, element);
     slots.push(element);
   }
   grid.replaceChildren(...slots);
