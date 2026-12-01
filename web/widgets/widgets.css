@@ -1,0 +1,19 @@
+.tile {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 0; overflow: hidden;
+  border: 1px solid var(--border); border-radius: calc(var(--radius) + 4px); font: inherit;
+  background: var(--tile-color, var(--card)); color: var(--tile-fg, var(--card-foreground));
+  transition: transform 0.05s, background-color 0.1s;
+}
+.tile.pressed { transform: scale(0.96); background: var(--accent); color: var(--accent-foreground); }
+.tile.pressed[style*="--tile-color"] { filter: brightness(1.3); background: var(--tile-color); color: var(--tile-fg); }
+.tile.on { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
+.tile .label { font-size: 0.875rem; line-height: 1.25; padding: 0 6px; text-align: center; color: var(--tile-label, var(--muted-foreground)); }
+.tile.on .label { color: inherit; }
+.mirror { position: relative; width: min(100cqw, calc(100cqh * var(--aspect))); aspect-ratio: var(--aspect); }
+.mirror canvas { display: block; width: 100%; height: 100%; border-radius: calc(var(--radius) + 4px); background: #000; touch-action: manipulation; }
+.mirror-waiting { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 16px; text-align: center; color: var(--muted-foreground); font-size: 0.875rem; }
+.slot { display: grid; min-width: 0; min-height: 0; }
+.slot.mirror-slot { display: flex; align-items: center; justify-content: center; container-type: size; }
+.mirror-waiting[hidden] { display: none; }
+.tile.back { flex-direction: row; gap: 4px; }
+.tile.back .label { padding: 0; }

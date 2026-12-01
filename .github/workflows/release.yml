@@ -1,0 +1,113 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  check-version:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Tag matches the version in server/Cargo.toml
+        run: |
+          cargo_version=$(grep -m1 '^version = ' server/Cargo.toml | cut -d'"' -f2)
+          if [ "v$cargo_version" != "$GITHUB_REF_NAME" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match Cargo.toml version $cargo_version" >&2
+            exit 1
+          fi
+
+  server:
+    needs: check-version
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: server
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Rust tests
+        working-directory: server
+        run: cargo test --locked
+      - name: Editor tests
+        run: node --test "web/editor/*.test.js"
+      - name: Build
+        working-directory: server
+        run: cargo build --release --locked
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist/pocketdeck | Out-Null
+          Copy-Item server/target/release/pocketdeck-server.exe dist/pocketdeck/
+          Copy-Item LICENSE dist/pocketdeck/
+          Compress-Archive -Path dist/pocketdeck -DestinationPath "dist/pocketdeck-server-windows-x64-$env:GITHUB_REF_NAME.zip"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: server
+          path: dist/*.zip
+          if-no-files-found: error
+
+  agent:
+    needs: check-version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Build
+        working-directory: agent
+        run: ./gradlew test jar
+      - uses: actions/upload-artifact@v7
+        with:
+          name: agent
+          path: agent/build/libs/pocketdeck-agent.jar
+          if-no-files-found: error
+
+  android:
+    needs: check-version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Build
+        working-directory: android
+        run: ./gradlew assembleDebug
+      - name: Name the APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk "pocketdeck-android-$GITHUB_REF_NAME.apk"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android
+          path: pocketdeck-android-*.apk
+          if-no-files-found: error
+
+  publish:
+    needs: [server, agent, android]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: assets
+          merge-multiple: true
+      - name: Checksums
+        working-directory: assets
+        run: sha256sum * > SHA256SUMS
+      - uses: softprops/action-gh-release@v3
+        with:
+          files: assets/*
+          generate_release_notes: true
+          fail_on_unmatched_files: true

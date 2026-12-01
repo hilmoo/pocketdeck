@@ -1,0 +1,82 @@
+version: "3"
+
+vars:
+  CONFIG: ../pocketdeck.toml
+
+tasks:
+  default:
+    cmds:
+      - task --list
+    silent: true
+
+  run:
+    desc: Run the server (debug build) with pocketdeck.toml
+    dir: server
+    cmds:
+      - cargo run -- {{.CONFIG}}
+
+  release:
+    desc: Run the optimized server build with pocketdeck.toml
+    dir: server
+    cmds:
+      - cargo run --release -- {{.CONFIG}}
+
+  build:
+    desc: Build the optimized server exe
+    dir: server
+    cmds:
+      - cargo build --release
+
+  test:
+    desc: Run server and editor tests
+    cmds:
+      - task: test:server
+      - task: test:editor
+
+  test:server:
+    desc: Run Rust tests
+    dir: server
+    cmds:
+      - cargo test
+
+  test:editor:
+    desc: Run editor JS tests
+    cmds:
+      - node --test "web/editor/*.test.js"
+
+  agent:
+    desc: Build the Metrolist agent jar
+    dir: agent
+    cmds:
+      - cmd /c '.\gradlew.bat test jar'
+
+  android:
+    desc: Install the Android shell on a connected phone
+    dir: android
+    cmds:
+      - cmd /c '.\gradlew.bat installDebug'
+
+  lucide:
+    desc: "Update vendored Lucide icons (usage: task lucide -- 1.84.0)"
+    cmds:
+      - pwsh -File server/src/icon_library/update-lucide.ps1 {{.CLI_ARGS}}
+
+  bump:
+    desc: "Bump the version, commit and tag it (usage: task bump -- patch|minor|major|1.2.3)"
+    preconditions:
+      - sh: test -n "{{.CLI_ARGS}}"
+        msg: "usage: task bump -- patch|minor|major|X.Y.Z"
+    cmds:
+      - task: test
+      - pwsh -NoProfile -File scripts/bump-version.ps1 {{.CLI_ARGS}}
+
+  publish:
+    desc: Push main and the version tag; GitHub Actions then builds and releases
+    cmds:
+      - git push origin main --follow-tags
+
+  stop:
+    desc: Stop a running PocketDeck server
+    cmds:
+      - taskkill /F /IM pocketdeck-server.exe
+    ignore_error: true

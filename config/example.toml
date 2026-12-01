@@ -1,0 +1,106 @@
+[server]
+bind = "0.0.0.0"
+port = 8787
+
+[[page]]
+id = "main"
+title = "Main"
+columns = 4
+
+[[page.button]]
+id = "mute"
+label = "Mute"
+icon = "volume-x"
+state = "system_mute"
+action = { type = "hotkey", keys = "volume_mute" }
+
+[[page.button]]
+id = "play_pause"
+label = "Play/Pause"
+icon = "play"
+action = { type = "hotkey", keys = "media_play_pause" }
+
+[[page.button]]
+id = "next"
+label = "Next"
+icon = "skip-forward"
+action = { type = "hotkey", keys = "media_next" }
+
+[[page.button]]
+id = "desktop"
+label = "Desktop"
+icon = "monitor"
+action = { type = "hotkey", keys = "win+d" }
+
+[[page.button]]
+id = "calc"
+label = "Calculator"
+icon = "calculator"
+color = "#2d4a6b"
+action = { type = "launch", target = "calc.exe" }
+
+[[page.button]]
+id = "site"
+label = "GitHub"
+icon = "globe"
+action = { type = "launch", target = "https://github.com" }
+
+[[page.button]]
+id = "scroll_lock"
+label = "Scroll Lock"
+icon = "lock"
+state = "latch"
+action = { type = "hotkey", keys = "scrolllock" }
+
+[[page.button]]
+id = "player_folder"
+label = "Player"
+icon = "music"
+open_page = "player"
+
+[[page.button]]
+id = "tools_folder"
+label = "Tools"
+icon = "wrench"
+open_page = "tools"
+
+[[page]]
+id = "player"
+title = "Player"
+hidden = true
+mirror = { preset = "metrolist", hide_on_pc = true, fps = 15, quality = 92, render_scale = 3.0 }
+
+[[page]]
+id = "tools"
+title = "Tools"
+hidden = true
+columns = 3
+
+[[page.button]]
+id = "whoami"
+label = "Whoami"
+icon = "user"
+action = { type = "command", command = "echo %USERNAME% && pause", hidden = false }
+
+[[page.button]]
+id = "clear_temp_log"
+label = "Quiet cmd"
+icon = "terminal"
+action = { type = "command", command = 'echo ok> %TEMP%\pocketdeck-test.txt', hidden = true }
+
+[[page]]
+id = "player_free"
+title = "Player (free layout)"
+hidden = true
+free = true
+columns = 24
+rows = 12
+back = { x = 0, y = 0, w = 4, h = 2 }
+mirror = { preset = "metrolist", hide_on_pc = true, fps = 15, quality = 92, rect = { x = 4, y = 2, w = 16, h = 8 } }
+
+[[page.button]]
+id = "free_mute"
+label = "Mute"
+icon = "volume-x"
+rect = { x = 20, y = 0, w = 4, h = 2 }
+action = { type = "hotkey", keys = "volume_mute" }

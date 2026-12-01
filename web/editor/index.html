@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en" data-theme="system">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>PocketDeck settings</title>
+<link rel="stylesheet" href="/design-system/fonts.css">
+<link rel="stylesheet" href="/design-system/tokens.css">
+<link rel="stylesheet" href="/design-system/components.css">
+<link rel="stylesheet" href="/widgets/widgets.css">
+<link rel="stylesheet" href="/editor/editor.css">
+</head>
+<body>
+<header class="app-header">
+  <strong class="brand">PocketDeck</strong>
+  <div class="history-buttons" id="history"></div>
+  <span class="spacer"></span>
+  <button id="status" class="badge outline status-badge" type="button"></button>
+  <button id="discard" class="btn outline sm" type="button">Discard</button>
+  <button id="save" class="btn sm" type="button"></button>
+</header>
+<main class="app-body">
+  <aside id="pages" class="panel pages-panel"></aside>
+  <section id="canvas" class="canvas"></section>
+  <aside id="inspector" class="panel inspector"></aside>
+</main>
+<div id="toast" class="toast" hidden></div>
+<script type="module" src="/editor/main.js"></script>
+</body>
+</html>

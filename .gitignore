@@ -1,0 +1,12 @@
+target/
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+server.out.log
+server.err.log
+pocketdeck.toml.bak
+agent/build/
+agent/.gradle/
+pocketdeck.toml
+paired-devices.json

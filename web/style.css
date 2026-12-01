@@ -1,0 +1,15 @@
+html, body { margin: 0; height: 100%; background: var(--background); color: var(--foreground); font: 16px var(--font-sans); touch-action: manipulation; user-select: none; -webkit-tap-highlight-color: transparent; }
+body { display: flex; flex-direction: column; gap: 10px; padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
+.nav { display: flex; align-items: center; gap: 8px; flex: none; }
+.nav .tabs { max-width: 100%; overflow-x: auto; }
+.nav-title { font-weight: 600; font-size: 0.9375rem; }
+.grid { display: grid; gap: 12px; flex: 1; min-height: 0; }
+.grid.stage { display: flex; align-items: center; justify-content: center; container-type: size; }
+.grid.free { gap: 6px; }
+.status { position: fixed; top: 8px; right: 8px; z-index: 1; }
+.pairing { position: fixed; inset: 0; z-index: 2; display: flex; align-items: center; justify-content: center; background: var(--background); padding: 16px; }
+.pairing-card { display: flex; flex-direction: column; gap: 12px; padding: 20px; width: min(360px, 100%); box-sizing: border-box; }
+.pairing-card h1 { margin: 0; font-size: 1.125rem; font-weight: 600; }
+.pairing-card p { margin: 0; }
+.pairing-code { text-align: center; font: 600 1.5rem var(--font-mono, monospace); letter-spacing: 0.2em; user-select: text; }
+.pairing-error { color: var(--destructive-foreground); background: var(--destructive); border-radius: var(--radius); padding: 6px 10px; font-size: 0.875rem; }
