@@ -7,7 +7,7 @@ Use an Android phone on your Wi-Fi as a touch deck for a Windows PC: configurabl
 - `android/` – tiny WebView shell that finds the server over mDNS.
 - `config/example.toml` – annotated starting point.
 
-Prebuilt server, agent jar and APK are on the Releases page. The APK is debug-signed, which is fine for sideloading.
+Prebuilt server (agent included) and APK are on the Releases page. The APK is debug-signed, which is fine for sideloading.
 
 PocketDeck is an independent project and is not affiliated with or endorsed by Metrolist or Elgato. Names are used only to describe compatibility.
 
@@ -94,14 +94,9 @@ Metrolist draws the miniplayer at 420x240 pixels, so the mirror is soft on a pho
 mirror = { preset = "metrolist", render_scale = 2.0 }   # 1.0 to 4.0; omit for no scaling
 ```
 
-Setup, once:
+The agent jar is bundled inside `pocketdeck-server.exe` and unpacked to `%LOCALAPPDATA%\PocketDeckgent` when needed, so there is nothing to download. A **JDK** (not just a JRE) must be on `PATH` or in `JAVA_HOME`, because attaching uses its `jdk.attach` module. A running Metrolist keeps the agent version it first loaded, so after updating PocketDeck, restart Metrolist once. If the agent cannot be attached, the mirror still works at normal sharpness and the reason is written to the log.
 
-```
-cd agent && ./gradlew test jar
-copy build\libs\pocketdeck-agent.jar %LOCALAPPDATA%\PocketDeck\agent\
-```
-
-The jar can also sit next to `pocketdeck-server.exe`. A **JDK** (not just a JRE) must be on `PATH` or in `JAVA_HOME`, because attaching uses its `jdk.attach` module. A running Metrolist keeps the agent version it first loaded, so after rebuilding the agent, restart Metrolist once. Until then keep `render_scale` at 2.0 or lower, which older agent builds handle. If the agent cannot be attached, the mirror still works at normal sharpness and the reason is written to the log.
+Building the server yourself: run `cd agent && ./gradlew jar` first, because a release build embeds `agent/build/libs/pocketdeck-agent.jar` and fails without it.
 
 The agent hooks `Settings.getDensityScaleFactor`, `DesktopDensityProvider` and the window titled "Miniplayer"; if those names change it does nothing and Metrolist runs as usual. Its log is `%TEMP%\pocketdeck-agent.log`. If PocketDeck is killed while mirroring, the miniplayer stays large until the next time you open and leave the Player page. To load the agent permanently instead, set `JAVA_TOOL_OPTIONS=-javaagent:<jar>=scale=2.0` in Metrolist's launcher.
 

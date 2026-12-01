@@ -10,6 +10,7 @@ use anyhow::{anyhow, bail, Context};
 
 const ATTACH_CLASS: &str = "app.pocketdeck.agent.Attach";
 const AGENT_JAR_NAME: &str = "pocketdeck-agent.jar";
+const BUNDLED_AGENT_JAR: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/pocketdeck-agent.jar"));
 const ATTACH_TIMEOUT: Duration = Duration::from_secs(20);
 const EXIT_POLL_INTERVAL: Duration = Duration::from_millis(50);
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
@@ -96,16 +97,27 @@ fn java_executable() -> PathBuf {
 }
 
 fn locate_agent_jar() -> anyhow::Result<PathBuf> {
+    if !BUNDLED_AGENT_JAR.is_empty() {
+        return unpack_bundled_jar(&crate::app_data::dir().join("agent"), BUNDLED_AGENT_JAR);
+    }
     first_existing(agent_jar_candidates()).ok_or_else(|| {
-        anyhow!("{AGENT_JAR_NAME} not found; build agent/ and copy the jar next to the server or into %LOCALAPPDATA%\\PocketDeck\\agent")
+        anyhow!("{AGENT_JAR_NAME} not found; this build has no bundled agent, so build agent/ and copy the jar next to the server")
     })
+}
+
+fn unpack_bundled_jar(dir: &Path, bytes: &[u8]) -> anyhow::Result<PathBuf> {
+    let path = dir.join(AGENT_JAR_NAME);
+    if std::fs::read(&path).is_ok_and(|existing| existing == bytes) {
+        return Ok(path);
+    }
+    std::fs::create_dir_all(dir).with_context(|| format!("creating {}", dir.display()))?;
+    std::fs::write(&path, bytes).with_context(|| format!("writing {}", path.display()))?;
+    Ok(path)
 }
 
 fn agent_jar_candidates() -> Vec<PathBuf> {
     let beside_server = std::env::current_exe().ok().and_then(|exe| exe.parent().map(|dir| dir.join(AGENT_JAR_NAME)));
-    let in_app_data = std::env::var_os("LOCALAPPDATA")
-        .map(|base| PathBuf::from(base).join("PocketDeck").join("agent").join(AGENT_JAR_NAME));
-    beside_server.into_iter().chain(in_app_data).collect()
+    beside_server.into_iter().collect()
 }
 
 fn first_existing(candidates: Vec<PathBuf>) -> Option<PathBuf> {
@@ -127,6 +139,16 @@ mod tests {
             .map(OsString::from)
             .collect();
         assert_eq!(args, expected);
+    }
+
+    #[test]
+    fn the_bundled_jar_is_unpacked_and_refreshed_when_it_differs() {
+        let dir = std::env::temp_dir().join(format!("pocketdeck-agent-{}", crate::pairing::random_hex(6).unwrap()));
+        let path = unpack_bundled_jar(&dir, b"one").unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), b"one");
+        assert_eq!(unpack_bundled_jar(&dir, b"two").unwrap(), path);
+        assert_eq!(std::fs::read(&path).unwrap(), b"two");
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]
