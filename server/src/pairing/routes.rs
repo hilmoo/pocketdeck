@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use axum::{
     extract::{Request, State},
-    http::{header, HeaderMap, HeaderValue, StatusCode},
+    http::{header, HeaderMap, HeaderValue, StatusCode, Uri},
     middleware::Next,
     response::{IntoResponse, Response},
     routing::{get, post},
@@ -24,7 +24,7 @@ pub fn routes<S: Clone + Send + Sync + 'static>(pairing: Arc<Pairing>) -> Router
 
 /// Rejects requests from phones that have not paired, and cross-site requests from web pages.
 pub async fn require_paired(State(pairing): State<Arc<Pairing>>, request: Request, next: Next) -> Response {
-    if !is_same_origin(request.headers()) {
+    if !is_same_origin(request.headers(), request.uri()) {
         return StatusCode::FORBIDDEN.into_response();
     }
     match session_token(request.headers()) {
@@ -44,9 +44,12 @@ pub fn session_token(headers: &HeaderMap) -> Option<String> {
         .map(|(_, value)| value.to_owned())
 }
 
-fn is_same_origin(headers: &HeaderMap) -> bool {
+fn is_same_origin(headers: &HeaderMap, uri: &Uri) -> bool {
     let Some(origin) = headers.get(header::ORIGIN) else { return true };
-    let host = headers.get(header::HOST).and_then(|host| host.to_str().ok());
+    let host = headers
+        .get(header::HOST)
+        .and_then(|host| host.to_str().ok())
+        .or_else(|| uri.authority().map(|authority| authority.as_str()));
     let origin_host = origin.to_str().ok().and_then(|origin| origin.split_once("://")).map(|(_, rest)| rest);
     host.is_some() && origin_host == host
 }
@@ -66,8 +69,13 @@ struct PairRequest {
     code: String,
 }
 
-async fn pair(State(pairing): State<Arc<Pairing>>, headers: HeaderMap, Json(request): Json<PairRequest>) -> Response {
-    if !is_same_origin(&headers) {
+async fn pair(
+    State(pairing): State<Arc<Pairing>>,
+    uri: Uri,
+    headers: HeaderMap,
+    Json(request): Json<PairRequest>,
+) -> Response {
+    if !is_same_origin(&headers, &uri) {
         return StatusCode::FORBIDDEN.into_response();
     }
     match pairing.redeem(&request.code) {
@@ -148,9 +156,19 @@ mod tests {
             headers.insert(header::ORIGIN, HeaderValue::from_static(origin));
             headers
         };
-        assert!(is_same_origin(&headers("http://192.168.1.5:8787")));
-        assert!(!is_same_origin(&headers("http://evil.example")));
-        assert!(!is_same_origin(&headers("null")));
-        assert!(is_same_origin(&HeaderMap::new()));
+        let path = Uri::from_static("/auth/pair");
+        assert!(is_same_origin(&headers("https://192.168.1.5:8787"), &path));
+        assert!(!is_same_origin(&headers("https://evil.example"), &path));
+        assert!(!is_same_origin(&headers("null"), &path));
+        assert!(is_same_origin(&HeaderMap::new(), &path));
+    }
+
+    #[test]
+    fn http2_requests_carry_the_host_in_the_uri() {
+        let mut headers = HeaderMap::new();
+        headers.insert(header::ORIGIN, HeaderValue::from_static("https://192.168.1.5:8787"));
+        assert!(is_same_origin(&headers, &Uri::from_static("https://192.168.1.5:8787/auth/pair")));
+        assert!(!is_same_origin(&headers, &Uri::from_static("https://10.0.0.1:8787/auth/pair")));
+        assert!(!is_same_origin(&headers, &Uri::from_static("/auth/pair")));
     }
 }
