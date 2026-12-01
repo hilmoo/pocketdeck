@@ -1,7 +1,7 @@
 use anyhow::ensure;
 use serde::Serialize;
 
-use super::config::{ButtonConfig, PageConfig, WidgetKind};
+use super::config::{ButtonConfig, PageConfig};
 use crate::{grid_rect::GridRect, icon_library};
 
 const DEFAULT_PORTRAIT_COLUMNS: u32 = 3;
@@ -138,7 +138,7 @@ pub(super) fn is_hex_color(text: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{super::config::WidgetKind, *};
 
     #[test]
     fn icons_must_be_lucide_names() {
