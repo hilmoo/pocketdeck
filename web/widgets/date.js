@@ -11,6 +11,12 @@ const FORMATTERS = {
 
 export default {
   type: "date",
+  label: "Date",
+  formatLabels: {
+    long: "Long (Tuesday, 1 December)",
+    short: "Short (Tue, 1 Dec)",
+    numeric: "Numeric (2026-12-01)",
+  },
   render(element, config) {
     const format = FORMATTERS[config.format] ?? FORMATTERS.long;
     const { tile, value } = readoutTile(config, "date");

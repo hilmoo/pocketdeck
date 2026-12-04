@@ -91,12 +91,24 @@ A button has exactly one of `action`, `actions = [...]` (run in order, stops at 
 [[page]]
 id = "player"
 hidden = true
-mirror = { preset = "metrolist", hide_on_pc = true, fps = 15, quality = 92 }
+free = true
+columns = 24
+rows = 12
+
+[[page.button]]
+id = "player_view"
+widget = "metrolist"
+hide_on_pc = true
+fps = 15
+quality = 92
+rect = { x = 0, y = 0, w = 24, h = 12 }
 ```
 
-The first page is the home page, so a mirror page placed first opens straight into the player. The Back button only appears on pages reached from a folder button, never on home, and `show_back = false` removes it from any page.
+The Metrolist widget lives on a free-form page, one per page, and can share the page with buttons, clocks and dates. Older configs that use `mirror = {...}` on a page still load and are converted to this form the next time the editor saves.
 
-A mirror page shows a live copy of the window. While a phone is watching, the real window is moved off-screen (`hide_on_pc`), and it returns when the phone leaves or the server quits. If the server is killed, the window is restored on the next start.
+The first page is the home page, so a page placed first opens straight into the player. The Back button only appears on pages reached from a folder button, never on home, and `show_back = false` removes it from any page.
+
+The Metrolist widget shows a live copy of the window. While a phone is watching, the real window is moved off-screen (`hide_on_pc`), and it returns when the phone leaves or the server quits. If the server is killed, the window is restored on the next start.
 
 Tapping previous, play/pause, next or the progress bar sends the matching Windows media command. The expand and close buttons are not forwarded: no input method tried can click the window without moving your mouse cursor (see `docs/MILESTONE0_FINDINGS.md`).
 

@@ -60,18 +60,6 @@ fn page_table(page: &PageConfig) -> Table {
     if !page.back_label {
         table.insert("back_label", Item::Value(false.into()));
     }
-    if let Some(mirror) = &page.mirror {
-        let mut inline = InlineTable::new();
-        inline.insert("preset", text_value(&enum_name(&mirror.preset)));
-        inline.insert("hide_on_pc", mirror.hide_on_pc.into());
-        inline.insert("fps", i64::from(mirror.fps).into());
-        inline.insert("quality", i64::from(mirror.quality).into());
-        if let Some(rect) = &mirror.rect {
-            inline.insert("rect", Value::InlineTable(rect_table(rect)));
-        }
-        inline.fmt();
-        table.insert("mirror", Item::Value(Value::InlineTable(inline)));
-    }
     if !page.button.is_empty() {
         let mut buttons = ArrayOfTables::new();
         for button in &page.button {
@@ -85,7 +73,7 @@ fn page_table(page: &PageConfig) -> Table {
 fn button_table(button: &Button) -> Table {
     let mut table = Table::new();
     table.insert("id", string(&button.id));
-    if !button.widget.is_button() {
+    if !button.widget.is_default() {
         table.insert("widget", string(button.widget.name()));
     }
     if let Some(format) = &button.format {
@@ -93,6 +81,14 @@ fn button_table(button: &Button) -> Table {
     }
     if let Some(scale) = button.font_scale {
         table.insert("font_scale", Item::Value(i64::from(scale).into()));
+    }
+    if let Some(hide) = button.hide_on_pc {
+        table.insert("hide_on_pc", Item::Value(hide.into()));
+    }
+    for (key, value) in [("fps", button.fps.map(i64::from)), ("quality", button.quality.map(i64::from))] {
+        if let Some(value) = value {
+            table.insert(key, Item::Value(value.into()));
+        }
     }
     if !button.label.is_empty() {
         table.insert("label", string(&button.label));

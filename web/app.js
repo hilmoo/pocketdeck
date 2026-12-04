@@ -1,13 +1,9 @@
-import button from "./widgets/button.js";
-import clock from "./widgets/clock.js";
-import date from "./widgets/date.js";
-import mirrorVideo from "./widgets/mirror-video.js";
+import { widgetsByType } from "./widgets/index.js";
 import placeholder from "./widgets/placeholder.js";
 import { showPairing } from "./pairing.js";
 import { icon } from "/design-system/icon.js";
 import { createToaster } from "/design-system/toast.js";
 
-const widgets = new Map([button, clock, date, mirrorVideo].map((w) => [w.type, w]));
 const grid = document.getElementById("grid");
 const nav = document.getElementById("nav");
 const connectionBadge = document.getElementById("status");
@@ -48,7 +44,7 @@ const api = {
 };
 
 function mount(item, element) {
-  const cleanup = (widgets.get(item.widget) ?? placeholder).render(element, item, api);
+  const cleanup = (widgetsByType.get(item.widget) ?? placeholder).render(element, item, api);
   if (cleanup) widgetCleanups.push(cleanup);
 }
 
@@ -117,13 +113,8 @@ function render() {
   widgetCleanups.splice(0).forEach((cleanup) => cleanup());
   renderNav(page);
   grid.classList.toggle("free", page.free);
-  grid.classList.toggle("stage", Boolean(page.mirror) && !page.free);
   if (page.free) {
     renderFree(page);
-    return;
-  }
-  if (page.mirror) {
-    renderMirror(page.mirror);
     return;
   }
   grid.style.gridTemplateColumns = `repeat(${columns}, 1fr)`;
@@ -168,14 +159,6 @@ function renderFree(page) {
     back.append(backTile(page.back_label));
     slots.push(back);
   }
-  if (page.mirror) {
-    const frame = slot(page.mirror.rect, "slot mirror-slot");
-    const element = document.createElement("div");
-    const cleanup = (widgets.get(page.mirror.widget) ?? placeholder).render(element, page.mirror, api);
-    if (cleanup) widgetCleanups.push(cleanup);
-    frame.append(element);
-    slots.push(frame);
-  }
   for (const item of page.buttons) {
     const element = slot(item.rect);
     mount(item, element);
@@ -190,15 +173,6 @@ function decodeFrame(buffer) {
   const headerLength = bytes[0];
   const header = JSON.parse(new TextDecoder().decode(bytes.subarray(1, 1 + headerLength)));
   return { t: "mirror_frame", header, data: bytes.subarray(1 + headerLength) };
-}
-
-function renderMirror(mirror) {
-  grid.style.gridTemplateColumns = "";
-  grid.style.gridTemplateRows = "";
-  const element = document.createElement("div");
-  const cleanup = (widgets.get(mirror.widget) ?? placeholder).render(element, mirror, api);
-  if (cleanup) widgetCleanups.push(cleanup);
-  grid.replaceChildren(element);
 }
 
 function dispatch(message) {

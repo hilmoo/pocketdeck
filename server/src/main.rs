@@ -18,6 +18,7 @@ mod phone_link;
 mod single_instance;
 mod tls;
 mod tray;
+mod widgets;
 
 use std::{
     path::{Path, PathBuf},
@@ -116,7 +117,7 @@ fn run_server(
             let _advertisement = discovery::advertise(&settings)
                 .inspect_err(|err| tracing::warn!("mDNS discovery unavailable: {err:#}"))
                 .ok();
-            let mirrors = mirror::Mirrors::new(mirror::Preset::ALL);
+            let mirrors = mirror::Mirrors::new(mirror::Preset::all());
             phone_link::serve(phone_link::Hub { deck: deck_rx, notices, mirrors, pairing }, settings, quit, identity).await
         })
 }

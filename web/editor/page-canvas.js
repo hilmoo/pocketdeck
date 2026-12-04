@@ -1,6 +1,4 @@
-import buttonWidget from "/widgets/button.js";
-import clockWidget from "/widgets/clock.js";
-import dateWidget from "/widgets/date.js";
+import { widgetsByType } from "/widgets/index.js";
 import { icon } from "/design-system/icon.js";
 import { tabs } from "./controls.js";
 import { h } from "./dom.js";
@@ -14,15 +12,18 @@ const HEX_COLOR = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
 const previewApi = { send() {}, on() {}, openPage() {}, isConnected: () => false };
 const FRAME_ASPECT = { landscape: 20 / 9, portrait: 9 / 20 };
 
-const previewWidgets = new Map([buttonWidget, clockWidget, dateWidget].map((widget) => [widget.type, widget]));
 const previewCleanups = [];
 
 let orientation = "landscape";
 
 function renderPreview(cell, button) {
   const config = previewConfig(button);
-  const cleanup = (previewWidgets.get(config.widget) ?? buttonWidget).render(cell, config, previewApi);
-  if (cleanup) previewCleanups.push(cleanup);
+  const widget = widgetsByType.get(config.widget) ?? widgetsByType.get("button");
+  if (widget.renderPreview) widget.renderPreview(cell, config);
+  else {
+    const cleanup = widget.render(cell, config, previewApi);
+    if (cleanup) previewCleanups.push(cleanup);
+  }
 }
 
 function previewConfig(button) {
@@ -55,11 +56,11 @@ export function renderCanvas(root, { onAddButton, onReorder }) {
     root.replaceChildren(h("div", { class: "canvas-empty" }, icon("server", { size: 28 }), h("p", {}, "Server settings have no preview.")));
     return;
   }
-  const { columns, rows } = page.free ? { columns: page.columns, rows: page.rows } : layoutOf(page, page.mirror ? 0 : page.button.length + 1);
+  const { columns, rows } = page.free ? { columns: page.columns, rows: page.rows } : layoutOf(page, page.button.length + 1);
   const toolbar = h(
     "div",
     { class: "canvas-toolbar" },
-    h("div", { class: "crumbs" }, h("strong", {}, page.title || page.id), h("span", { class: "hint mono" }, page.free ? `free ${columns}×${rows}` : page.mirror ? "mirror" : `${columns}×${rows}`)),
+    h("div", { class: "crumbs" }, h("strong", {}, page.title || page.id), h("span", { class: "hint mono" }, page.free ? `free ${columns}×${rows}` : `${columns}×${rows}`)),
     page.free
       ? h("button", { type: "button", class: "btn outline sm", onClick: onAddButton }, icon("plus", { size: 16 }), "Add button")
       : null,
@@ -80,19 +81,9 @@ export function renderCanvas(root, { onAddButton, onReorder }) {
     dataset: { theme: "dark" },
     style: `--ratio:${FRAME_ASPECT[orientation]}`,
   });
-  const body = page.free ? freeSurface(page, columns, rows, root) : page.mirror ? mirrorPlaceholder(page) : buttonGrid(page, columns, rows, onAddButton, onReorder);
+  const body = page.free ? freeSurface(page, columns, rows, root) : buttonGrid(page, columns, rows, onAddButton, onReorder);
   frame.append(...(page.hidden && !page.free ? [navPreview(page), body] : [body]));
   root.replaceChildren(toolbar, h("div", { class: "canvas-stage" }, frame));
-}
-
-function mirrorPlaceholder(page) {
-  const preset = session.schema.mirror.presets.find((p) => p.id === page.mirror.preset);
-  const generic = [icon("cast", { size: 28 }), h("strong", {}, preset?.label ?? page.mirror.preset), h("span", { class: "hint" }, `${page.mirror.fps} fps · quality ${page.mirror.quality}`)];
-  return h(
-    "div",
-    { class: "mirror-preview" },
-    h("div", { class: `mirror-card${page.mirror.preset === "metrolist" ? " mocked" : ""}`, style: `--aspect:${preset?.aspect ?? 16 / 9}` }, ...(page.mirror.preset === "metrolist" ? [h("img", { class: "mirror-sample", src: "/editor/presets/metrolist.png", alt: "" })] : generic)),
-  );
 }
 
 function navPreview(page) {
@@ -134,9 +125,6 @@ function freeSurface(page, columns, rows) {
   if (page.show_back !== false) {
     widgets.push({ key: "back", label: "Move back button", rect: page.back ?? { ...DEFAULT_BACK, w: Math.min(DEFAULT_BACK.w, columns) }, content: backPreview(page.back_label !== false), selected: false });
   }
-  if (page.mirror?.rect) {
-    widgets.push({ key: "mirror", label: "Move mirror", rect: page.mirror.rect, content: mirrorPlaceholder(page), selected: false });
-  }
   for (const button of page.button) {
     if (!button.rect) continue;
     const cell = h("div", { class: "cell" });
@@ -150,7 +138,6 @@ function freeSurface(page, columns, rows) {
 function writeRect(draft, pageId, key, rect) {
   const page = findPage(draft.config, pageId);
   if (key === "back") page.back = rect;
-  else if (key === "mirror") page.mirror.rect = rect;
   else {
     const id = key.slice("button:".length);
     findButton(draft.config, pageId, id).rect = rect;

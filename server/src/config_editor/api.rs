@@ -9,8 +9,9 @@ use super::{
     EditorState,
 };
 use crate::{
-    deck::{self, ActionSpec, DeckConfig, WidgetKind, FONT_SCALE_PERCENT_RANGE},
-    mirror::{Preset, SETTING_RANGES},
+    deck::{self, ActionSpec, DeckConfig, FONT_SCALE_PERCENT_RANGE},
+    widgets::WidgetKind,
+    mirror::SETTING_RANGES,
 };
 
 const RESTART_REQUIRED_FIELDS: [&str; 2] = ["bind", "port"];
@@ -58,25 +59,20 @@ pub async fn validate(Json(request): Json<ValidateRequest>) -> Response {
     Json(json!({ "problems": problems })).into_response()
 }
 
+fn widget_schema(kind: WidgetKind) -> serde_json::Value {
+    let spec = kind.spec();
+    json!({ "interactive": spec.interactive, "formats": spec.formats, "text_scale": spec.text_scale, "mirrors": spec.mirrors.is_some(), "aspect_ratio": spec.mirrors.map(|preset| preset.aspect_ratio()) })
+}
+
 pub async fn schema() -> Response {
-    let presets: Vec<_> = Preset::ALL
-        .iter()
-        .map(|preset| {
-            json!({
-                "id": serde_json::to_value(preset).unwrap_or_default(),
-                "label": preset.label(),
-                "aspect": preset.aspect_ratio(),
-            })
-        })
-        .collect();
     let states: Vec<_> = STATE_SOURCES.iter().map(|(id, label)| json!({ "id": id, "label": label })).collect();
     Json(json!({
         "actions": deck::action_schema(),
         "hotkey": { "keys": deck::hotkey_key_names(), "modifiers": deck::hotkey_modifier_names() },
         "state_sources": states,
         "font_scale_percent": { "min": FONT_SCALE_PERCENT_RANGE.start(), "max": FONT_SCALE_PERCENT_RANGE.end() },
-        "widget_formats": { "clock": WidgetKind::Clock.formats(), "date": WidgetKind::Date.formats() },
-        "mirror": { "presets": presets, "ranges": SETTING_RANGES },
+        "widgets": WidgetKind::all().map(|kind| (kind.name(), widget_schema(kind))).collect::<std::collections::BTreeMap<_, _>>(),
+        "mirror": { "ranges": SETTING_RANGES },
         "restart_required_fields": RESTART_REQUIRED_FIELDS,
     }))
     .into_response()

@@ -68,7 +68,15 @@ open_page = "tools"
 id = "player"
 title = "Player"
 hidden = true
-mirror = { preset = "metrolist", hide_on_pc = true, fps = 15, quality = 92 }
+free = true
+columns = 24
+rows = 12
+back = { x = 0, y = 0, w = 4, h = 2 }
+
+[[page.button]]
+id = "player_view"
+widget = "metrolist"
+rect = { x = 0, y = 2, w = 24, h = 10 }
 
 [[page]]
 id = "tools"
@@ -106,7 +114,14 @@ free = true
 columns = 24
 rows = 12
 back = { x = 0, y = 0, w = 4, h = 2 }
-mirror = { preset = "metrolist", hide_on_pc = true, fps = 15, quality = 92, rect = { x = 4, y = 2, w = 16, h = 8 } }
+
+[[page.button]]
+id = "free_player_view"
+widget = "metrolist"
+hide_on_pc = true
+fps = 15
+quality = 92
+rect = { x = 4, y = 2, w = 16, h = 8 }
 
 [[page.button]]
 id = "free_mute"

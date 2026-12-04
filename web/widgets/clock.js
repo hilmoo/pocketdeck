@@ -12,6 +12,13 @@ const FORMATS = {
 
 export default {
   type: "clock",
+  label: "Clock",
+  formatLabels: {
+    "24h": "24-hour",
+    "12h": "12-hour",
+    "24h_seconds": "24-hour with seconds",
+    "12h_seconds": "12-hour with seconds",
+  },
   render(element, config) {
     const options = FORMATS[config.format] ?? FORMATS["24h"];
     const { tile, value } = readoutTile(config, "clock");

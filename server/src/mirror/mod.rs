@@ -1,6 +1,7 @@
 mod capture;
 mod config;
 mod media_controls;
+mod preset;
 mod virtual_display;
 mod window;
 
@@ -19,7 +20,8 @@ use tokio::sync::watch;
 const STOP_GRACE: Duration = Duration::from_secs(2);
 
 pub use capture::Frame;
-pub use config::{MirrorConfig, Preset, SETTING_RANGES};
+pub use config::{MirrorConfig, SETTING_RANGES};
+pub use preset::{Preset, METROLIST};
 
 #[derive(Clone)]
 pub enum MirrorUpdate {
@@ -28,7 +30,7 @@ pub enum MirrorUpdate {
 }
 
 pub struct Mirrors {
-    by_page: Mutex<HashMap<String, Arc<Mirror>>>,
+    by_id: Mutex<HashMap<String, Arc<Mirror>>>,
 }
 
 pub struct Subscription {
@@ -67,28 +69,28 @@ impl Mirrors {
         for preset in configured {
             window::recover_parked(&preset.window());
         }
-        Self { by_page: Mutex::default() }
+        Self { by_id: Mutex::default() }
     }
 
-    pub fn subscribe(&self, page_id: &str, config: &MirrorConfig) -> Subscription {
-        let mut by_page = lock(&self.by_page);
-        let reusable = by_page
-            .get(page_id)
+    pub fn subscribe(&self, mirror_id: &str, config: &MirrorConfig) -> Subscription {
+        let mut by_id = lock(&self.by_id);
+        let reusable = by_id
+            .get(mirror_id)
             .filter(|m| m.config == *config || m.is_in_use())
             .cloned();
         let mirror = reusable.unwrap_or_else(|| {
-            if let Some(stale) = by_page.remove(page_id) {
+            if let Some(stale) = by_id.remove(mirror_id) {
                 stale.shut_down();
             }
             let fresh = Arc::new(Mirror::new(config.clone()));
-            by_page.insert(page_id.to_owned(), fresh.clone());
+            by_id.insert(mirror_id.to_owned(), fresh.clone());
             fresh
         });
         mirror.subscribe()
     }
 
     pub fn shutdown(&self) {
-        for mirror in lock(&self.by_page).drain().map(|(_, m)| m) {
+        for mirror in lock(&self.by_id).drain().map(|(_, m)| m) {
             mirror.shut_down();
         }
     }

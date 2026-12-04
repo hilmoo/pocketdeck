@@ -94,12 +94,9 @@ fn check_page(page: &PageConfig, problems: &mut Vec<ConfigProblem>) {
     if page.free {
         check_free_page(page, problems);
     }
-    let Some(mirror) = &page.mirror else { return };
-    for (field, message) in mirror.problems() {
-        problems.push(ConfigProblem::on_page(page, Some(field), format!("mirror: {message}")));
-    }
-    if !page.free && !page.button.is_empty() {
-        problems.push(ConfigProblem::on_page(page, Some("mirror"), "has a mirror, so it cannot also have buttons (unless it is a free-form page)"));
+    let mut mirrored = page.button.iter().filter(|button| button.widget.spec().mirrors.is_some());
+    if let Some(extra) = mirrored.nth(1) {
+        problems.push(ConfigProblem::on_button(page, extra, Some("widget"), "a page can show only one live window"));
     }
 }
 
@@ -111,15 +108,6 @@ fn check_free_page(page: &PageConfig, problems: &mut Vec<ConfigProblem>) {
     if let Some(message) = page.back.filter(|_| page.show_back).and_then(|rect| rect.problem_within(page.columns, rows)) {
         problems.push(ConfigProblem::on_page(page, Some("back"), format!("back button: {message}")));
     }
-    let Some(mirror) = &page.mirror else { return };
-    match mirror.rect {
-        None => problems.push(ConfigProblem::on_page(page, Some("mirror"), "mirror: a free-form page needs a rect")),
-        Some(rect) => {
-            if let Some(message) = rect.problem_within(page.columns, rows) {
-                problems.push(ConfigProblem::on_page(page, Some("mirror"), format!("mirror: {message}")));
-            }
-        }
-    }
 }
 
 fn check_display_widget(button: &ButtonConfig, report: &mut impl FnMut(&str, String)) {
@@ -130,7 +118,7 @@ fn check_display_widget(button: &ButtonConfig, report: &mut impl FnMut(&str, Str
     if button.state.is_some() {
         report("state", format!("a {name} widget cannot have a state"));
     }
-    if let Some(format) = button.format.as_deref().filter(|format| !button.widget.formats().contains(format)) {
+    if let Some(format) = button.format.as_deref().filter(|format| !button.widget.formats().is_empty() && !button.widget.formats().contains(format)) {
         report("format", format!("{name} format {format:?} must be one of {}", button.widget.formats().join(", ")));
     }
     if let Some(scale) = button.font_scale.filter(|scale| !FONT_SCALE_PERCENT_RANGE.contains(scale)) {
@@ -170,14 +158,25 @@ fn check_button(
             (Some(_), None) => {}
         }
     }
-    if button.widget.is_button() {
-        if button.format.is_some() {
-            report("format", "only the clock and date widgets have a format".into());
+    let spec = button.widget.spec();
+    if button.format.is_some() && spec.formats.is_empty() {
+        report("format", format!("a {} widget has no format", spec.name));
+    }
+    if button.font_scale.is_some() && !spec.text_scale {
+        report("font_scale", format!("a {} widget has no font_scale", spec.name));
+    }
+    if !spec.mirrors.is_some() && (button.hide_on_pc.is_some() || button.fps.is_some() || button.quality.is_some()) {
+        report("fps", format!("a {} widget does not show a live window", spec.name));
+    }
+    if let Some(mirror) = button.mirror_config() {
+        if !page.free {
+            report("widget", format!("a {} widget needs a free-form page", spec.name));
         }
-        if button.font_scale.is_some() {
-            report("font_scale", "only the clock and date widgets have a font_scale".into());
+        for (field, message) in mirror.problems() {
+            report(field, message);
         }
-    } else {
+    }
+    if !spec.interactive {
         check_display_widget(button, &mut report);
         return;
     }

@@ -27,15 +27,6 @@ pub struct PhonePage {
     pub show_back: bool,
     pub back_label: bool,
     pub buttons: Vec<PhoneButton>,
-    pub mirror: Option<PhoneMirror>,
-}
-
-#[derive(Clone, Serialize)]
-pub struct PhoneMirror {
-    pub widget: &'static str,
-    pub source: String,
-    pub aspect: f64,
-    pub rect: Option<GridRect>,
 }
 
 #[derive(Clone, Serialize)]
@@ -49,6 +40,7 @@ pub struct PhoneButton {
     pub color: Option<String>,
     pub opens_page: Option<String>,
     pub stateful: bool,
+    pub aspect: Option<f64>,
     pub rect: Option<GridRect>,
 }
 
@@ -67,6 +59,7 @@ impl PhoneButton {
             color: button.color.clone(),
             opens_page: button.open_page.clone(),
             stateful: button.state.is_some(),
+            aspect: button.mirror_config().map(|mirror| mirror.preset.aspect_ratio()),
             rect: button.rect,
         })
     }
@@ -105,12 +98,6 @@ impl PhonePage {
             show_back: page.show_back,
             back_label: page.back_label,
             buttons,
-            mirror: page.mirror.as_ref().map(|mirror| PhoneMirror {
-                widget: "mirror-video",
-                source: page.id.clone(),
-                aspect: mirror.preset.aspect_ratio(),
-                rect: mirror.rect,
-            }),
         })
     }
 }
@@ -140,15 +127,23 @@ pub(super) fn is_hex_color(text: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{super::config::WidgetKind, *};
+    use super::*;
+    use crate::widgets::WidgetKind;
+
+    fn kind(name: &str) -> WidgetKind {
+        WidgetKind::named(name).unwrap()
+    }
 
     #[test]
     fn icons_must_be_lucide_names() {
         let button = |icon: &str| ButtonConfig {
             id: "a".into(),
-            widget: WidgetKind::Button,
+            widget: WidgetKind::default(),
             format: None,
             font_scale: None,
+            hide_on_pc: None,
+            fps: None,
+            quality: None,
             label: String::new(),
             icon: Some(icon.into()),
             color: None,
@@ -171,6 +166,9 @@ mod tests {
             widget: kind,
             format: format.map(str::to_owned),
             font_scale: None,
+            hide_on_pc: None,
+            fps: None,
+            quality: None,
             label: String::new(),
             icon: None,
             color: None,
@@ -180,10 +178,10 @@ mod tests {
             open_page: None,
             state: None,
         };
-        assert_eq!(chosen_format(&widget(WidgetKind::Clock, None)), Some("24h"));
-        assert_eq!(chosen_format(&widget(WidgetKind::Clock, Some("12h"))), Some("12h"));
-        assert_eq!(chosen_format(&widget(WidgetKind::Date, None)), Some("long"));
-        assert_eq!(chosen_format(&widget(WidgetKind::Button, None)), None);
+        assert_eq!(chosen_format(&widget(kind("clock"), None)), Some("24h"));
+        assert_eq!(chosen_format(&widget(kind("clock"), Some("12h"))), Some("12h"));
+        assert_eq!(chosen_format(&widget(kind("date"), None)), Some("long"));
+        assert_eq!(chosen_format(&widget(kind("button"), None)), None);
     }
 
     #[test]

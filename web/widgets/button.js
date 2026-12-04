@@ -14,6 +14,7 @@ function luminance(hex) {
 
 export default {
   type: "button",
+  label: "Button",
   render(element, config, api) {
     const tile = document.createElement("button");
     tile.className = "tile";

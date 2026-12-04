@@ -1,25 +1,18 @@
 import { icon } from "/design-system/icon.js";
+import { widgets, widgetsByType } from "/widgets/index.js";
 import { api } from "./api.js";
 import { actionList, newAction } from "./action-list.js";
 import { decorateProblems, field, iconButton, numberInput, selectInput, tabs, textInput } from "./controls.js";
 import { confirmDialog } from "./dialogs.js";
 import { h } from "./dom.js";
-import { newButtonRect } from "./free-layout.js";
+import { mirrorRect, newButtonRect } from "./free-layout.js";
+import { DEFAULT_MIRROR, mirrorFields } from "./mirror-fields.js";
 import { pickIcon } from "./icon-picker.js";
 import { rectFields } from "./rect-fields.js";
 import { session, store } from "./session.js";
 import { allButtonIds, findButton, findPage, isAutoId, slugify, uniqueId } from "./store.js";
 
 const SWATCHES = ["#ef4444", "#f97316", "#eab308", "#22c55e", "#14b8a6", "#3b82f6", "#8b5cf6", "#ec4899", "#64748b", "#27272a"];
-const FORMAT_LABELS = {
-  "24h": "24-hour",
-  "12h": "12-hour",
-  "24h_seconds": "24-hour with seconds",
-  "12h_seconds": "12-hour with seconds",
-  long: "Long (Tuesday, 1 December)",
-  short: "Short (Tue, 1 Dec)",
-  numeric: "Numeric (2026-12-01)",
-};
 const HEX_COLOR = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
 
 export function buttonInspector(pageId, buttonId) {
@@ -116,18 +109,21 @@ export function buttonInspector(pageId, buttonId) {
   );
 
   const kind = button.widget ?? "button";
+  const traits = (type) => session.schema.widgets[type] ?? {};
+  const ownPage = findPage(config, pageId);
   const typeTabs = tabs({
     value: kind,
-    options: [
-      { value: "button", label: "Button" },
-      { value: "clock", label: "Clock" },
-      { value: "date", label: "Date" },
-    ],
+    options: widgets.filter((widget) => ownPage.free || !traits(widget.type).mirrors).map((widget) => ({ value: widget.type, label: widget.label })),
     onChange: (next) =>
       edit("Change widget type", (target) => {
         delete target.format;
         delete target.font_scale;
-        if (next === "button") {
+        for (const key of Object.keys(DEFAULT_MIRROR)) delete target[key];
+        if (traits(next).mirrors) {
+          Object.assign(target, DEFAULT_MIRROR);
+          target.rect = mirrorRect(traits(next).aspect_ratio, ownPage.columns, ownPage.rows);
+        }
+        if (traits(next).interactive) {
           delete target.widget;
           target.actions = [newAction()];
           return;
@@ -139,12 +135,12 @@ export function buttonInspector(pageId, buttonId) {
         delete target.icon;
       }),
   });
-  const formatOptions = session.schema.widget_formats[kind] ?? [];
+  const formatOptions = traits(kind).formats ?? [];
   const formatSelect = field(
     "Format",
     selectInput({
       value: button.format ?? formatOptions[0],
-      options: formatOptions.map((value) => ({ value, label: FORMAT_LABELS[value] ?? value })),
+      options: formatOptions.map((value) => ({ value, label: widgetsByType.get(kind)?.formatLabels?.[value] ?? value })),
       onChange: (value) => edit("Change format", (target) => (target.format = value)),
     }),
     { name: "format" },
@@ -227,7 +223,7 @@ export function buttonInspector(pageId, buttonId) {
       })
     : null;
 
-  const moveTargets = config.page.filter((target) => target.id !== pageId && (!target.mirror || target.free));
+  const moveTargets = config.page.filter((target) => target.id !== pageId && (target.free || !traits(kind).mirrors));
   const moveSelect = field(
     "Move to page",
     selectInput({
@@ -293,15 +289,20 @@ export function buttonInspector(pageId, buttonId) {
     "Delete",
   );
 
-  const isButton = kind === "button";
+  const isButton = Boolean(traits(kind).interactive);
+  const isMirrored = Boolean(traits(kind).mirrors);
+  const hasFormats = formatOptions.length > 0;
+  const hasTextScale = Boolean(traits(kind).text_scale);
   const root = h(
     "div",
     { class: "inspector-form" },
-    h("h2", { class: "inspector-title" }, isButton ? "Button" : kind === "clock" ? "Clock" : "Date"),
+    h("h2", { class: "inspector-title" }, widgetsByType.get(kind)?.label ?? kind),
     h("div", { class: "field" }, h("span", { class: "label" }, "Type"), typeTabs),
     field("Label", labelInput, { name: "label" }),
-    isButton ? field("Icon", iconSlot, { name: "icon" }) : formatSelect,
-    isButton ? null : sizeInput,
+    isButton ? field("Icon", iconSlot, { name: "icon" }) : null,
+    hasFormats ? formatSelect : null,
+    hasTextScale ? sizeInput : null,
+    isMirrored ? mirrorFields(button, edit) : null,
     field("Colour", h("div", { class: "color-field" }, colorInput, swatches), { name: "color" }),
     isButton ? h("div", { class: "field" }, h("span", { class: "label" }, "Does"), behaviourTabs) : null,
     positionFields,

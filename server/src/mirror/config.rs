@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use super::window::WindowMatch;
+use super::preset::Preset;
 use crate::grid_rect::GridRect;
 
 const DEFAULT_FPS: u32 = 15;
@@ -37,6 +37,16 @@ fn default_quality() -> u8 {
 }
 
 impl MirrorConfig {
+    pub fn new(preset: Preset, hide_on_pc: Option<bool>, fps: Option<u32>, quality: Option<u8>) -> Self {
+        Self {
+            preset,
+            hide_on_pc: hide_on_pc.unwrap_or_else(default_hide_on_pc),
+            fps: fps.unwrap_or_else(default_fps),
+            quality: quality.unwrap_or_else(default_quality),
+            rect: None,
+        }
+    }
+
     /// Out-of-range settings as (field, message) pairs.
     pub fn problems(&self) -> Vec<(&'static str, String)> {
         let mut found = Vec::new();
@@ -70,109 +80,15 @@ pub struct SettingRanges {
     pub quality: (u32, u32),
 }
 
-#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
-#[serde(rename_all = "snake_case")]
-pub enum Preset {
-    Metrolist,
-}
-
-#[derive(Clone, Copy, PartialEq, Debug)]
-pub enum MediaCommand {
-    PlayPause,
-    Next,
-    Previous,
-    SeekTo(f64),
-}
-
-struct Region {
-    left: f64,
-    right: f64,
-    top: f64,
-    bottom: f64,
-    command: fn(f64) -> MediaCommand,
-}
-
-const METROLIST_PROGRESS_LEFT: f64 = 0.057;
-const METROLIST_PROGRESS_RIGHT: f64 = 0.943;
-
-const METROLIST_REGIONS: [Region; 4] = [
-    Region { left: 0.27, right: 0.375, top: 0.24, bottom: 0.46, command: |_| MediaCommand::Previous },
-    Region { left: 0.375, right: 0.62, top: 0.24, bottom: 0.46, command: |_| MediaCommand::PlayPause },
-    Region { left: 0.625, right: 0.73, top: 0.24, bottom: 0.46, command: |_| MediaCommand::Next },
-    Region {
-        left: METROLIST_PROGRESS_LEFT,
-        right: METROLIST_PROGRESS_RIGHT,
-        top: 0.78,
-        bottom: 0.92,
-        command: |x| {
-            MediaCommand::SeekTo((x - METROLIST_PROGRESS_LEFT) / (METROLIST_PROGRESS_RIGHT - METROLIST_PROGRESS_LEFT))
-        },
-    },
-];
-
-impl Preset {
-    pub const ALL: [Preset; 1] = [Preset::Metrolist];
-
-    pub fn window(self) -> WindowMatch {
-        match self {
-            Preset::Metrolist => WindowMatch { title: "Miniplayer", class: "SunAwtFrame", process_file: "metrolist.exe" },
-        }
-    }
-
-    pub fn label(self) -> &'static str {
-        match self {
-            Preset::Metrolist => "Metrolist miniplayer",
-        }
-    }
-
-    pub fn media_app_id(self) -> &'static str {
-        match self {
-            Preset::Metrolist => "Metrolist.Desktop",
-        }
-    }
-
-    pub fn aspect_ratio(self) -> f64 {
-        match self {
-            Preset::Metrolist => 420.0 / 240.0,
-        }
-    }
-
-    pub fn command_at(self, x: f64, y: f64) -> Option<MediaCommand> {
-        let regions = match self {
-            Preset::Metrolist => &METROLIST_REGIONS,
-        };
-        regions
-            .iter()
-            .find(|r| (r.left..=r.right).contains(&x) && (r.top..=r.bottom).contains(&y))
-            .map(|r| (r.command)(x))
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn maps_taps_to_metrolist_controls() {
-        let at = |x, y| Preset::Metrolist.command_at(x, y);
-        assert_eq!(at(0.5, 0.35), Some(MediaCommand::PlayPause));
-        assert_eq!(at(0.32, 0.35), Some(MediaCommand::Previous));
-        assert_eq!(at(0.68, 0.35), Some(MediaCommand::Next));
-        assert_eq!(at(0.5, 0.05), None);
-    }
-
-    #[test]
-    fn progress_taps_become_fractions() {
-        let Some(MediaCommand::SeekTo(start)) = Preset::Metrolist.command_at(0.057, 0.85) else { panic!() };
-        let Some(MediaCommand::SeekTo(middle)) = Preset::Metrolist.command_at(0.5, 0.85) else { panic!() };
-        assert!(start.abs() < 1e-9);
-        assert!((middle - 0.5).abs() < 0.01);
-    }
+    use crate::mirror::preset::METROLIST;
 
     #[test]
     fn rejects_out_of_range_settings() {
         let config = |fps, quality| MirrorConfig {
-            preset: Preset::Metrolist,
+            preset: Preset::of(&METROLIST),
             hide_on_pc: true,
             fps,
             quality,

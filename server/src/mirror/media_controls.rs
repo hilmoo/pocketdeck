@@ -4,7 +4,7 @@ use windows::{
     Win32::System::Com::{CoInitializeEx, COINIT_MULTITHREADED},
 };
 
-use super::config::MediaCommand;
+use super::preset::MediaCommand;
 
 pub async fn run(app_id: &'static str, command: MediaCommand) -> anyhow::Result<()> {
     tokio::task::spawn_blocking(move || execute(app_id, command)).await?

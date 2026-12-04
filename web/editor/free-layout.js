@@ -29,17 +29,16 @@ export function mirrorRect(aspect, columns, rows) {
 }
 
 export function placedRects(page) {
-  return [page.show_back === false ? null : page.back, page.mirror?.rect, ...page.button.map((button) => button.rect)].filter(Boolean);
+  return [page.show_back === false ? null : page.back, ...page.button.map((button) => button.rect)].filter(Boolean);
 }
 
-export function enterFreeLayout(page, mirrorAspect) {
+export function enterFreeLayout(page) {
   page.free = true;
   page.columns = FREE_COLUMNS;
   page.rows = FREE_ROWS;
   delete page.portrait_columns;
   delete page.portrait_rows;
   page.back ??= { ...DEFAULT_BACK };
-  if (page.mirror) page.mirror.rect ??= mirrorRect(mirrorAspect, FREE_COLUMNS, FREE_ROWS);
   for (const button of page.button) {
     button.rect ??= newButtonRect(page);
   }

@@ -22,12 +22,11 @@ test("entering free layout places every widget without overlap", () => {
   const page = {
     columns: 4,
     button: [{ id: "a" }, { id: "b" }],
-    mirror: { preset: "metrolist" },
   };
-  enterFreeLayout(page, 1.75);
+  enterFreeLayout(page);
   assert.equal(page.free, true);
   assert.equal(page.rows, 12);
-  const rects = [page.back, page.mirror.rect, ...page.button.map((b) => b.rect)];
+  const rects = [page.back, ...page.button.map((b) => b.rect)];
   for (const rect of rects) assert.deepEqual(clampRect(rect, 24, 12), rect);
   assert.notDeepEqual(page.button[0].rect, page.button[1].rect);
 });

@@ -2,7 +2,7 @@ import { icon } from "/design-system/icon.js";
 import { confirmDialog } from "./dialogs.js";
 import { h } from "./dom.js";
 import { iconButton } from "./controls.js";
-import { store } from "./session.js";
+import { session, store } from "./session.js";
 import { moveItem, makeSortable } from "./sortable.js";
 import { allButtonIds, allPageIds, findPage, slugify, uniqueId } from "./store.js";
 
@@ -36,7 +36,7 @@ export function renderPagesPanel(root) {
         icon(index === 0 ? "house" : "grip-vertical", { size: 16 }),
         h("span", { class: "page-name" }, page.title || page.id),
         hasProblem ? h("span", { class: "problem-dot", title: "This page has problems" }) : null,
-        page.mirror ? h("span", { title: "Mirror page" }, icon("cast", { size: 14 })) : null,
+        page.button.some((button) => session.schema.widgets[button.widget]?.mirrors) ? h("span", { title: "Shows a live PC window" }, icon("cast", { size: 14 })) : null,
         page.hidden ? h("span", { title: "Hidden from tabs" }, icon("eye-off", { size: 14 })) : null,
         h(
           "span",

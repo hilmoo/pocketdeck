@@ -16,7 +16,7 @@ use crate::{
 const STATE_POLL_INTERVAL: Duration = Duration::from_millis(500);
 
 struct ActiveMirror {
-    page_id: String,
+    mirror_id: String,
     subscription: Subscription,
 }
 
@@ -92,19 +92,19 @@ impl Connection {
         Ok(())
     }
 
-    async fn subscribe(&mut self, page_id: String) -> Result<(), axum::Error> {
-        let Some(config) = self.deck.mirror_config(&page_id) else {
-            return self.send_notice(Notice::error(format!("unknown mirror {page_id:?}"))).await;
+    async fn subscribe(&mut self, mirror_id: String) -> Result<(), axum::Error> {
+        let Some(config) = self.deck.mirror_config(&mirror_id) else {
+            return self.send_notice(Notice::error(format!("unknown mirror {mirror_id:?}"))).await;
         };
         self.mirror = None;
-        let mut subscription = self.hub.mirrors.subscribe(&page_id, config);
+        let mut subscription = self.hub.mirrors.subscribe(&mirror_id, config);
         let current = subscription.updates.borrow_and_update().clone();
-        self.mirror = Some(ActiveMirror { page_id, subscription });
+        self.mirror = Some(ActiveMirror { mirror_id, subscription });
         self.send_mirror_update(&current).await
     }
 
-    async fn tap(&mut self, page_id: &str, x: f64, y: f64) -> Result<(), axum::Error> {
-        let Some(active) = self.mirror.as_ref().filter(|m| m.page_id == page_id) else {
+    async fn tap(&mut self, mirror_id: &str, x: f64, y: f64) -> Result<(), axum::Error> {
+        let Some(active) = self.mirror.as_ref().filter(|m| m.mirror_id == mirror_id) else {
             return Ok(());
         };
         if let Err(err) = active.subscription.tap(x, y).await {
@@ -118,12 +118,12 @@ impl Connection {
         let Some(active) = &self.mirror else { return Ok(()) };
         match update {
             MirrorUpdate::Waiting => {
-                let status = ServerMessage::MirrorStatus { mirror: &active.page_id, state: MirrorState::Waiting };
+                let status = ServerMessage::MirrorStatus { mirror: &active.mirror_id, state: MirrorState::Waiting };
                 let text = serde_json::to_string(&status).expect("server messages serialize");
                 self.socket.send(Message::Text(text.into())).await
             }
             MirrorUpdate::Frame(frame) => {
-                let header = FrameHeader { id: &active.page_id, w: frame.width, h: frame.height, fmt: "jpeg" };
+                let header = FrameHeader { id: &active.mirror_id, w: frame.width, h: frame.height, fmt: "jpeg" };
                 let bytes = encode_frame(&header, &frame.jpeg);
                 self.socket.send(Message::Binary(bytes.into())).await
             }
