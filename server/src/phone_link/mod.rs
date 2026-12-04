@@ -114,7 +114,7 @@ mod tests {
         let (deck, _) = Deck::load(&config, None).unwrap();
         let (_deck_tx, deck_rx) = watch::channel(Arc::new(deck));
         let (notices, _) = broadcast::channel(1);
-        let app = router(Arc::new(Hub { deck: deck_rx, notices, mirrors: Mirrors::new([]), pairing: test_pairing() }));
+        let app = router(Arc::new(Hub { deck: deck_rx, notices, mirrors: Mirrors::new([], None), pairing: test_pairing() }));
         let request = |cookie: Option<&str>| {
             let mut builder = axum::http::Request::get("/ws")
                 .header(header::HOST, "pc:8787")
@@ -144,7 +144,7 @@ id = \"p\"
         let (deck, _) = Deck::load(&config, None).unwrap();
         let (_deck_tx, deck_rx) = watch::channel(Arc::new(deck));
         let (notices, _) = broadcast::channel(1);
-        let app = router(Arc::new(Hub { deck: deck_rx, notices, mirrors: Mirrors::new([]), pairing: test_pairing() }));
+        let app = router(Arc::new(Hub { deck: deck_rx, notices, mirrors: Mirrors::new([], None), pairing: test_pairing() }));
         for path in ["/api/config", "/editor/", "/editor/index.html", "/editor/main.js"] {
             let response = app
                 .clone()
@@ -164,7 +164,7 @@ id = \"p\"
         settings.port = 0;
         let (_deck_tx, deck_rx) = watch::channel(Arc::new(deck));
         let (notices, _) = broadcast::channel(1);
-        let hub = Hub { deck: deck_rx, notices, mirrors: Mirrors::new([]), pairing: test_pairing() };
+        let hub = Hub { deck: deck_rx, notices, mirrors: Mirrors::new([], None), pairing: test_pairing() };
         let quit = Arc::new(Notify::new());
         let identity = Arc::new(Identity::load_or_create().unwrap());
         let server = tokio::spawn({

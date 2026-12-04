@@ -11,10 +11,10 @@ use super::{
 use crate::{
     deck::{self, ActionSpec, DeckConfig, FONT_SCALE_PERCENT_RANGE},
     widgets::WidgetKind,
-    mirror::SETTING_RANGES,
+    mirror::{self, SETTING_RANGES},
 };
 
-const RESTART_REQUIRED_FIELDS: [&str; 2] = ["bind", "port"];
+const RESTART_REQUIRED_FIELDS: [&str; 3] = ["bind", "port", "virtual_display"];
 const STATE_SOURCES: [(&str, &str); 2] = [("latch", "Latch"), ("system_mute", "System mute")];
 
 #[derive(Deserialize)]
@@ -73,6 +73,7 @@ pub async fn schema() -> Response {
         "font_scale_percent": { "min": FONT_SCALE_PERCENT_RANGE.start(), "max": FONT_SCALE_PERCENT_RANGE.end() },
         "widgets": WidgetKind::all().map(|kind| (kind.name(), widget_schema(kind))).collect::<std::collections::BTreeMap<_, _>>(),
         "mirror": { "ranges": SETTING_RANGES },
+        "virtual_displays": mirror::virtual_displays(),
         "restart_required_fields": RESTART_REQUIRED_FIELDS,
     }))
     .into_response()

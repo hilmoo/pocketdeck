@@ -117,7 +117,7 @@ fn run_server(
             let _advertisement = discovery::advertise(&settings)
                 .inspect_err(|err| tracing::warn!("mDNS discovery unavailable: {err:#}"))
                 .ok();
-            let mirrors = mirror::Mirrors::new(mirror::Preset::all());
+            let mirrors = mirror::Mirrors::new(mirror::Preset::all(), settings.virtual_display.clone());
             phone_link::serve(phone_link::Hub { deck: deck_rx, notices, mirrors, pairing }, settings, quit, identity).await
         })
 }

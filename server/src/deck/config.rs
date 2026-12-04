@@ -26,11 +26,14 @@ pub struct DeckConfig {
 pub struct ServerSettings {
     pub bind: IpAddr,
     pub port: u16,
+    /// Windows' monitor id of the virtual display to use; unset lets PocketDeck choose.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub virtual_display: Option<u32>,
 }
 
 impl Default for ServerSettings {
     fn default() -> Self {
-        Self { bind: IpAddr::from([0, 0, 0, 0]), port: 8787 }
+        Self { bind: IpAddr::from([0, 0, 0, 0]), port: 8787, virtual_display: None }
     }
 }
 

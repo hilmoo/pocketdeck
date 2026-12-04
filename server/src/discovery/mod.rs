@@ -57,7 +57,7 @@ mod tests {
 
     #[test]
     fn advertised_service_can_be_browsed_on_the_same_machine() {
-        let settings = ServerSettings { bind: [0, 0, 0, 0].into(), port: 48799 };
+        let settings = ServerSettings { bind: [0, 0, 0, 0].into(), port: 48799, virtual_display: None };
         let _advertisement = advertise(&settings).unwrap();
         let browser = ServiceDaemon::new().unwrap();
         let events = browser.browse(SERVICE_TYPE).unwrap();

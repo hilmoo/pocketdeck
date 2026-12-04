@@ -22,6 +22,9 @@ pub fn render(cfg: &DeckConfig) -> String {
     let mut server = Table::new();
     server.insert("bind", Item::Value(cfg.server.bind.to_string().into()));
     server.insert("port", Item::Value(i64::from(cfg.server.port).into()));
+    if let Some(id) = cfg.server.virtual_display {
+        server.insert("virtual_display", Item::Value(i64::from(id).into()));
+    }
     doc.insert("server", Item::Table(server));
     let mut pages = ArrayOfTables::new();
     for page in &cfg.page {
@@ -234,6 +237,20 @@ id = \"c\"
 widget = \"clock\"
 format = \"12h\"
 "));
+    }
+
+    #[test]
+    fn the_pinned_virtual_display_survives_a_round_trip() {
+        let cfg = parse_config("[server]
+virtual_display = 256
+[[page]]
+id = \"p\"
+").unwrap();
+        assert_eq!(cfg.server.virtual_display, Some(256));
+        assert!(render(&cfg).contains("virtual_display = 256"));
+        assert!(!render(&parse_config("[[page]]
+id = \"p\"
+").unwrap()).contains("virtual_display"));
     }
 
     #[test]

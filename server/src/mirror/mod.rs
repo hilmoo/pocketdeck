@@ -22,6 +22,7 @@ const STOP_GRACE: Duration = Duration::from_secs(2);
 pub use capture::Frame;
 pub use config::{MirrorConfig, SETTING_RANGES};
 pub use preset::{Preset, METROLIST};
+pub use virtual_display::list as virtual_displays;
 
 #[derive(Clone)]
 pub enum MirrorUpdate {
@@ -64,8 +65,10 @@ impl Worker {
 }
 
 impl Mirrors {
-    pub fn new(configured: impl IntoIterator<Item = Preset>) -> Self {
+    pub fn new(configured: impl IntoIterator<Item = Preset>, virtual_display: Option<u32>) -> Self {
         window::make_process_dpi_aware();
+        virtual_display::pin(virtual_display);
+        virtual_display::release_now();
         for preset in configured {
             window::recover_parked(&preset.window());
         }
@@ -93,6 +96,7 @@ impl Mirrors {
         for mirror in lock(&self.by_id).drain().map(|(_, m)| m) {
             mirror.shut_down();
         }
+        virtual_display::release_now();
     }
 }
 
@@ -175,6 +179,7 @@ fn run_worker(config: &MirrorConfig, output: &watch::Sender<MirrorUpdate>, stop:
     let mut hwnd = None;
     let mut original_position = None;
     let mut previous_pixels: Option<Vec<u8>> = None;
+    let _display = config.hide_on_pc.then(virtual_display::acquire);
     if config.hide_on_pc {
         if let Err(err) = virtual_display::prepare() {
             tracing::info!("not using a virtual display for the mirror window: {err:#}");
