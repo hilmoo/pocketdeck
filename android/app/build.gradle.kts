@@ -10,8 +10,8 @@ android {
         applicationId = "app.pocketdeck.shell"
         minSdk = 30
         targetSdk = 35
-        versionCode = 400
-        versionName = "0.4.0"
+        versionCode = 500
+        versionName = "0.5.0"
     }
 
     buildTypes {
