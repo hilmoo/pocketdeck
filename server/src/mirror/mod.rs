@@ -1,7 +1,7 @@
-mod agent;
 mod capture;
 mod config;
 mod media_controls;
+mod virtual_display;
 mod window;
 
 use std::{
@@ -173,7 +173,11 @@ fn run_worker(config: &MirrorConfig, output: &watch::Sender<MirrorUpdate>, stop:
     let mut hwnd = None;
     let mut original_position = None;
     let mut previous_pixels: Option<Vec<u8>> = None;
-    let mut scaling = agent::ScaleSession::default();
+    if config.hide_on_pc {
+        if let Err(err) = virtual_display::prepare() {
+            tracing::info!("not using a virtual display for the mirror window: {err:#}");
+        }
+    }
     while !stop.load(Ordering::Relaxed) {
         hwnd = hwnd.filter(|h| window::still_exists(*h)).or_else(|| {
             original_position = None;
@@ -193,14 +197,10 @@ fn run_worker(config: &MirrorConfig, output: &watch::Sender<MirrorUpdate>, stop:
                     original_position = window::park(h, &target).or(original_position);
                 }
                 publish_if_changed(h, config.quality, output, &mut previous_pixels);
-                if let Some(scale) = config.render_scale.filter(|scale| *scale > 1.0) {
-                    scaling.ensure_scaled(window::process_id(h), scale);
-                }
             }
         }
         std::thread::sleep(interval);
     }
-    scaling.switch_off(hwnd.is_some_and(window::still_exists));
     if let Some(h) = hwnd.filter(|h| window::still_exists(*h) && window::is_parked(*h)) {
         window::unpark(h, &target, original_position);
     }

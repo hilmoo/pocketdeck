@@ -66,9 +66,6 @@ fn page_table(page: &PageConfig) -> Table {
         inline.insert("hide_on_pc", mirror.hide_on_pc.into());
         inline.insert("fps", i64::from(mirror.fps).into());
         inline.insert("quality", i64::from(mirror.quality).into());
-        if let Some(scale) = mirror.render_scale {
-            inline.insert("render_scale", float_value(f64::from(scale)));
-        }
         if let Some(rect) = &mirror.rect {
             inline.insert("rect", Value::InlineTable(rect_table(rect)));
         }
@@ -247,11 +244,5 @@ format = \"12h\"
     fn single_action_lists_collapse_to_action() {
         let cfg = parse_config("[[page]]\nid = \"p\"\n[[page.button]]\nid = \"a\"\nactions = [{ type = \"delay\", ms = 1 }]\n").unwrap();
         assert!(render(&cfg).contains("action = { type = \"delay\", ms = 1 }"));
-    }
-
-    #[test]
-    fn floats_keep_their_short_form() {
-        let cfg = parse_config("[[page]]\nid = \"p\"\nmirror = { preset = \"metrolist\", render_scale = 2.2 }\n").unwrap();
-        assert!(render(&cfg).contains("render_scale = 2.2 }"));
     }
 }

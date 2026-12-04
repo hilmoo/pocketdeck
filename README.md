@@ -7,7 +7,7 @@ Use an Android phone on your Wi-Fi as a touch deck for a Windows PC: configurabl
 - `android/` – tiny WebView shell that finds the server over mDNS.
 - `config/example.toml` – annotated starting point.
 
-Prebuilt server (agent included) and APK are on the Releases page. The APK is debug-signed, which is fine for sideloading.
+Prebuilt server and APK are on the Releases page. The APK is debug-signed, which is fine for sideloading.
 
 PocketDeck is an independent project and is not affiliated with or endorsed by Metrolist or Elgato. Names are used only to describe compatibility.
 
@@ -91,7 +91,7 @@ A button has exactly one of `action`, `actions = [...]` (run in order, stops at 
 [[page]]
 id = "player"
 hidden = true
-mirror = { preset = "metrolist", hide_on_pc = true, fps = 15, quality = 92, render_scale = 3.0 }
+mirror = { preset = "metrolist", hide_on_pc = true, fps = 15, quality = 92 }
 ```
 
 The first page is the home page, so a mirror page placed first opens straight into the player. The Back button only appears on pages reached from a folder button, never on home, and `show_back = false` removes it from any page.
@@ -100,19 +100,13 @@ A mirror page shows a live copy of the window. While a phone is watching, the re
 
 Tapping previous, play/pause, next or the progress bar sends the matching Windows media command. The expand and close buttons are not forwarded: no input method tried can click the window without moving your mouse cursor (see `docs/MILESTONE0_FINDINGS.md`).
 
-### Sharper miniplayer (`render_scale`)
+### Sharper miniplayer
 
-Metrolist draws the miniplayer at 420x240 pixels, so the mirror is soft on a phone. With `render_scale = 3.0` on the mirror, PocketDeck loads a small Java agent into the running Metrolist when you open the Player page: the miniplayer (only) renders at 3x, so 1260x720 pixels instead of 420x240, with the cover art decoded at full size, and its window grows to match. When you leave the page, PocketDeck switches the agent off and the miniplayer returns to its normal size before it is put back on your screen. Metrolist's code, settings and launcher are not modified, and its main window is never affected.
+Metrolist draws the miniplayer at 420x240 pixels at 100% scale, so the mirror is soft on a phone. Metrolist picks its density from the monitor the window is on, so while a phone is watching, PocketDeck parks the hidden miniplayer on a virtual display set to 300% instead of off-screen. Only the miniplayer renders at 1260x720; the main Metrolist window stays on your own monitors.
 
-```
-mirror = { preset = "metrolist", render_scale = 2.0 }   # 1.0 to 4.0; omit for no scaling
-```
+Setup is a single step: install [Virtual Display Driver](https://github.com/VirtualDrivers/Virtual-Display-Driver) and add one extended monitor (`vdd_settings.xml` must offer 3840x2160). PocketDeck finds it by its hardware id `MTT1337`. When mirroring starts it switches that display to 3840x2160 (Windows caps the scale at 175% on 1080p) and sets its scale to 300% using the same undocumented Windows call as the Settings app, so there is nothing to configure by hand. It resizes the window for the new DPI when parking it and again when putting it back.
 
-The agent jar is bundled inside `pocketdeck-server.exe` and unpacked to `%LOCALAPPDATA%\PocketDeck\agent` when needed, so there is nothing to download. A **JDK** (not just a JRE) must be on `PATH` or in `JAVA_HOME`, because attaching uses its `jdk.attach` module. A running Metrolist keeps the agent version it first loaded, so after updating PocketDeck, restart Metrolist once. If the agent cannot be attached, the mirror still works at normal sharpness and the reason is written to the log.
-
-Building the server yourself: run `cd agent && ./gradlew jar` first, because a release build embeds `agent/build/libs/pocketdeck-agent.jar` and fails without it.
-
-The agent hooks `Settings.getDensityScaleFactor`, `DesktopDensityProvider` and the window titled "Miniplayer"; if those names change it does nothing and Metrolist runs as usual. Its log is `%TEMP%\pocketdeck-agent.log`. If PocketDeck is killed while mirroring, the miniplayer stays large until the next time you open and leave the Player page. To load the agent permanently instead, set `JAVA_TOOL_OPTIONS=-javaagent:<jar>=scale=2.0` in Metrolist's launcher.
+Without the virtual display, the window is parked off-screen as before and renders at normal sharpness.
 
 ## Security
 
@@ -136,7 +130,6 @@ The connection is HTTPS with a self-signed certificate that the server creates o
 cd server && cargo test
 node --test "web/editor/*.test.js"   # editor history and store logic
 cd android && ./gradlew assembleDebug
-cd agent && ./gradlew test jar
 ```
 
 

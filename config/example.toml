@@ -68,7 +68,7 @@ open_page = "tools"
 id = "player"
 title = "Player"
 hidden = true
-mirror = { preset = "metrolist", hide_on_pc = true, fps = 15, quality = 92, render_scale = 3.0 }
+mirror = { preset = "metrolist", hide_on_pc = true, fps = 15, quality = 92 }
 
 [[page]]
 id = "tools"

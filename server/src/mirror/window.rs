@@ -1,19 +1,29 @@
 use std::path::PathBuf;
 
+use super::virtual_display;
+
 use windows::{
     core::{BOOL, PWSTR},
     Win32::{
-        Foundation::{CloseHandle, HWND, LPARAM, RECT},
+        Foundation::{CloseHandle, HWND, LPARAM, POINT, RECT},
+        Graphics::Gdi::{MonitorFromPoint, MONITOR_DEFAULTTONEAREST},
         System::Threading::{
             OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
         },
-        UI::WindowsAndMessaging::{
-            EnumWindows, GetClassNameW, GetWindowRect, GetWindowTextW, GetWindowThreadProcessId, IsWindow,
-            IsWindowVisible, SetProcessDPIAware, SetWindowPos, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER,
+        UI::{
+            HiDpi::{
+                GetDpiForMonitor, GetDpiForWindow, SetProcessDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2,
+                MDT_EFFECTIVE_DPI,
+            },
+            WindowsAndMessaging::{
+                EnumWindows, GetClassNameW, GetWindowRect, GetWindowTextW, GetWindowThreadProcessId, IsWindow,
+                IsWindowVisible, SetWindowPos, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER,
+            },
         },
     },
 };
 
+const DEFAULT_DPI: u32 = 96;
 const PARKED_POSITION: (i32, i32) = (-20_000, -20_000);
 const PARKED_LEFT_THRESHOLD: i32 = -10_000;
 const FALLBACK_RESTORE_POSITION: (i32, i32) = (200, 200);
@@ -31,11 +41,12 @@ pub struct WindowMatch {
 pub struct Position {
     pub x: i32,
     pub y: i32,
+    pub dpi: u32,
 }
 
 pub fn make_process_dpi_aware() {
     unsafe {
-        let _ = SetProcessDPIAware();
+        let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     }
 }
 
@@ -63,12 +74,6 @@ pub fn still_exists(hwnd: HWND) -> bool {
     unsafe { IsWindow(Some(hwnd)).as_bool() && IsWindowVisible(hwnd).as_bool() }
 }
 
-pub fn process_id(hwnd: HWND) -> u32 {
-    let mut process_id = 0u32;
-    unsafe { GetWindowThreadProcessId(hwnd, Some(&mut process_id)) };
-    process_id
-}
-
 pub fn rect(hwnd: HWND) -> Option<RECT> {
     let mut rect = RECT::default();
     unsafe { GetWindowRect(hwnd, &mut rect).ok()? };
@@ -76,29 +81,76 @@ pub fn rect(hwnd: HWND) -> Option<RECT> {
 }
 
 pub fn is_parked(hwnd: HWND) -> bool {
-    rect(hwnd).is_some_and(|r| r.left <= PARKED_LEFT_THRESHOLD)
+    let Some(window) = rect(hwnd) else { return false };
+    window.left <= PARKED_LEFT_THRESHOLD
+        || virtual_display::bounds().is_some_and(|display| {
+            let (center_x, center_y) = ((window.left + window.right) / 2, (window.top + window.bottom) / 2);
+            (display.left..display.right).contains(&center_x) && (display.top..display.bottom).contains(&center_y)
+        })
 }
 
 pub fn park(hwnd: HWND, target: &WindowMatch) -> Option<Position> {
     let current = rect(hwnd)?;
-    let original = Position { x: current.left, y: current.top };
+    let original = Position { x: current.left, y: current.top, dpi: window_dpi(hwnd) };
     save_original(target, original);
-    move_to(hwnd, Position { x: PARKED_POSITION.0, y: PARKED_POSITION.1 });
+    let destination = parking_position();
+    let size_before = size(hwnd);
+    move_to(hwnd, destination);
+    resize_for_dpi(hwnd, size_before, original.dpi, destination.dpi);
     Some(original)
 }
 
 pub fn unpark(hwnd: HWND, target: &WindowMatch, original: Option<Position>) {
     let saved = take_original(target);
-    let destination = original.or(saved).unwrap_or(Position {
-        x: FALLBACK_RESTORE_POSITION.0,
-        y: FALLBACK_RESTORE_POSITION.1,
+    let destination = original.or(saved).unwrap_or_else(|| {
+        let fallback = Position { x: FALLBACK_RESTORE_POSITION.0, y: FALLBACK_RESTORE_POSITION.1, dpi: DEFAULT_DPI };
+        Position { dpi: monitor_dpi_at(fallback), ..fallback }
     });
+    let (size_before, parked_dpi) = (size(hwnd), window_dpi(hwnd));
     move_to(hwnd, destination);
+    resize_for_dpi(hwnd, size_before, parked_dpi, destination.dpi);
 }
 
 pub fn recover_parked(target: &WindowMatch) {
     if let Some(hwnd) = find(target).filter(|h| is_parked(*h)) {
         unpark(hwnd, target, None);
+    }
+}
+
+fn parking_position() -> Position {
+    let (x, y) = virtual_display::bounds().map_or(PARKED_POSITION, |display| (display.left, display.top));
+    let position = Position { x, y, dpi: DEFAULT_DPI };
+    Position { dpi: monitor_dpi_at(position), ..position }
+}
+
+fn window_dpi(hwnd: HWND) -> u32 {
+    match unsafe { GetDpiForWindow(hwnd) } {
+        0 => DEFAULT_DPI,
+        dpi => dpi,
+    }
+}
+
+fn monitor_dpi_at(position: Position) -> u32 {
+    let (mut dpi_x, mut dpi_y) = (0u32, 0u32);
+    unsafe {
+        let monitor = MonitorFromPoint(POINT { x: position.x, y: position.y }, MONITOR_DEFAULTTONEAREST);
+        match GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &mut dpi_x, &mut dpi_y) {
+            Ok(()) if dpi_x > 0 => dpi_x,
+            _ => DEFAULT_DPI,
+        }
+    }
+}
+
+fn size(hwnd: HWND) -> Option<(i32, i32)> {
+    rect(hwnd).map(|r| (r.right - r.left, r.bottom - r.top))
+}
+
+/// Windows may or may not rescale the window itself when it changes monitor, so the size is set explicitly from the size before the move.
+fn resize_for_dpi(hwnd: HWND, size_before_move: Option<(i32, i32)>, from_dpi: u32, to_dpi: u32) {
+    let Some((width, height)) = size_before_move else { return };
+    let scaled = |length: i32| (i64::from(length) * i64::from(to_dpi) / i64::from(from_dpi)) as i32;
+    unsafe {
+        let _ = SetWindowPos(hwnd, None, 0, 0, scaled(width), scaled(height), SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
     }
 }
 
@@ -143,13 +195,15 @@ fn original_position_file(target: &WindowMatch) -> PathBuf {
 }
 
 fn save_original(target: &WindowMatch, position: Position) {
-    let _ = std::fs::write(original_position_file(target), format!("{},{}", position.x, position.y));
+    let _ = std::fs::write(original_position_file(target), format!("{},{},{}", position.x, position.y, position.dpi));
 }
 
 fn take_original(target: &WindowMatch) -> Option<Position> {
     let file = original_position_file(target);
     let text = std::fs::read_to_string(&file).ok()?;
     let _ = std::fs::remove_file(file);
-    let (x, y) = text.split_once(',')?;
-    Some(Position { x: x.trim().parse().ok()?, y: y.trim().parse().ok()? })
+    let mut parts = text.split(',').map(|part| part.trim().parse::<i64>().ok());
+    let (x, y) = (parts.next()??, parts.next()??);
+    let dpi = parts.next().flatten().filter(|dpi| *dpi > 0).map_or(DEFAULT_DPI, |dpi| dpi as u32);
+    Some(Position { x: x as i32, y: y as i32, dpi })
 }

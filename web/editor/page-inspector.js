@@ -6,8 +6,6 @@ import { session, store } from "./session.js";
 import { findPage, isAutoId, allPageIds, renamePageId, slugify, uniqueId } from "./store.js";
 
 const DEFAULT_MIRROR = { hide_on_pc: true, fps: 15, quality: 92 };
-const DEFAULT_RENDER_SCALE = 2;
-const SCALE_STEP = 0.1;
 
 export function pageInspector(pageId) {
   const ctx = { pageId };
@@ -195,7 +193,6 @@ function mirrorFields(page, edit) {
     return field(label, h("div", { class: "slider-row" }, input, readout), { name });
   };
 
-  const scaleOn = mirror.render_scale !== undefined;
   return h(
     "div",
     { class: "mirror-fields" },
@@ -211,27 +208,6 @@ function mirrorFields(page, edit) {
     switchRow("Hide window on PC", switchInput({ checked: mirror.hide_on_pc, onChange: setMirror("Toggle hide on PC", "hide_on_pc", false) })),
     slider("Frames per second", "fps", ranges.fps, "fps"),
     slider("JPEG quality", "quality", ranges.quality, "quality"),
-    switchRow(
-      "Custom render scale",
-      switchInput({
-        checked: scaleOn,
-        onChange: (on) => edit("Toggle render scale", (target) => (on ? (target.mirror.render_scale = DEFAULT_RENDER_SCALE) : delete target.mirror.render_scale)),
-      }),
-      "Off uses the window's own size.",
-    ),
-    scaleOn
-      ? field(
-          "Render scale",
-          numberInput({
-            value: mirror.render_scale,
-            min: ranges.render_scale[0],
-            max: ranges.render_scale[1],
-            step: SCALE_STEP,
-            onInput: (value) => value !== undefined && setMirror("Change render scale", "render_scale")(value),
-          }),
-          { name: "render_scale" },
-        )
-      : null,
   );
 }
 

@@ -14,16 +14,11 @@ concurrency:
 
 jobs:
   server:
-    needs: agent
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
-        with:
-          name: agent
-          path: agent/build/libs
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           toolchain: stable
@@ -38,26 +33,6 @@ jobs:
         run: cargo test --locked
       - name: Editor tests
         run: node --test "web/editor/*.test.js"
-
-  agent:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
-        with:
-          distribution: temurin
-          java-version: 21
-      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
-      - name: Agent tests and jar
-        working-directory: agent
-        run: ./gradlew test jar
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: agent
-          path: agent/build/libs/pocketdeck-agent.jar
-          if-no-files-found: error
 
   android:
     runs-on: ubuntu-latest
@@ -87,7 +62,7 @@ jobs:
 
   ci-ok:
     if: always()
-    needs: [server, agent, android, supply-chain]
+    needs: [server, android, supply-chain]
     runs-on: ubuntu-latest
     steps:
       - name: Every job succeeded

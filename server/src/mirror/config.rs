@@ -6,8 +6,6 @@ use crate::grid_rect::GridRect;
 const DEFAULT_FPS: u32 = 15;
 const MAX_FPS: u32 = 30;
 const DEFAULT_QUALITY: u8 = 92;
-const MIN_RENDER_SCALE: f32 = 1.0;
-const MAX_RENDER_SCALE: f32 = 4.0;
 const MIN_FPS: u32 = 1;
 const MIN_QUALITY: u8 = 1;
 const MAX_QUALITY: u8 = 100;
@@ -22,8 +20,6 @@ pub struct MirrorConfig {
     pub fps: u32,
     #[serde(default = "default_quality")]
     pub quality: u8,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub render_scale: Option<f32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rect: Option<GridRect>,
 }
@@ -50,11 +46,6 @@ impl MirrorConfig {
         if !(MIN_QUALITY..=MAX_QUALITY).contains(&self.quality) {
             found.push(("quality", format!("quality must be between {MIN_QUALITY} and {MAX_QUALITY}")));
         }
-        if let Some(scale) = self.render_scale {
-            if !(MIN_RENDER_SCALE..=MAX_RENDER_SCALE).contains(&scale) {
-                found.push(("render_scale", format!("render_scale must be between {MIN_RENDER_SCALE:.1} and {MAX_RENDER_SCALE:.1}")));
-            }
-        }
         found
     }
 
@@ -71,14 +62,12 @@ impl MirrorConfig {
 pub const SETTING_RANGES: SettingRanges = SettingRanges {
     fps: (MIN_FPS, MAX_FPS),
     quality: (MIN_QUALITY as u32, MAX_QUALITY as u32),
-    render_scale: (MIN_RENDER_SCALE, MAX_RENDER_SCALE),
 };
 
 #[derive(Serialize)]
 pub struct SettingRanges {
     pub fps: (u32, u32),
     pub quality: (u32, u32),
-    pub render_scale: (f32, f32),
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
@@ -182,19 +171,15 @@ mod tests {
 
     #[test]
     fn rejects_out_of_range_settings() {
-        let config = |fps, quality, render_scale| MirrorConfig {
+        let config = |fps, quality| MirrorConfig {
             preset: Preset::Metrolist,
             hide_on_pc: true,
             fps,
             quality,
-            render_scale,
             rect: None,
         };
-        assert!(config(15, 85, None).validate().is_ok());
-        assert!(config(15, 85, Some(2.0)).validate().is_ok());
-        assert!(config(0, 85, None).validate().is_err());
-        assert!(config(15, 0, None).validate().is_err());
-        assert!(config(15, 85, Some(0.5)).validate().is_err());
-        assert!(config(15, 85, Some(9.0)).validate().is_err());
+        assert!(config(15, 85).validate().is_ok());
+        assert!(config(0, 85).validate().is_err());
+        assert!(config(15, 0).validate().is_err());
     }
 }

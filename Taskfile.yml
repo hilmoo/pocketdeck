@@ -44,12 +44,6 @@ tasks:
     cmds:
       - node --test "web/editor/*.test.js"
 
-  agent:
-    desc: Build the Metrolist agent jar
-    dir: agent
-    cmds:
-      - cmd /c '.\gradlew.bat test jar'
-
   android:
     desc: Install the Android shell on a connected phone
     dir: android
