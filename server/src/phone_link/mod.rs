@@ -11,6 +11,7 @@ use axum::{
     routing::get,
     Router,
 };
+use axum_server::{accept::NoDelayAcceptor, tls_rustls::RustlsAcceptor};
 use rust_embed::RustEmbed;
 use tokio::sync::{broadcast, watch, Notify};
 
@@ -54,7 +55,8 @@ pub async fn serve(hub: Hub, settings: ServerSettings, quit: Arc<Notify>, identi
     });
     let address = std::net::SocketAddr::new(settings.bind, settings.port);
     tracing::info!("listening on https://{address}");
-    axum_server::bind_rustls(address, tls).handle(handle).serve(app.into_make_service()).await?;
+    let acceptor = RustlsAcceptor::new(tls).acceptor(NoDelayAcceptor::new());
+    axum_server::bind(address).acceptor(acceptor).handle(handle).serve(app.into_make_service()).await?;
     hub.mirrors.shutdown();
     Ok(())
 }

@@ -12,7 +12,7 @@ use std::{
         Arc, Mutex, MutexGuard,
     },
     thread::JoinHandle,
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use preset::TapCommand;
@@ -191,6 +191,7 @@ fn run_worker(config: &MirrorConfig, output: &watch::Sender<MirrorUpdate>, stop:
         }
     }
     while !stop.load(Ordering::Relaxed) {
+        let frame_started = Instant::now();
         hwnd = hwnd.filter(|h| window::still_exists(*h)).or_else(|| {
             original_position = None;
             window::find(&target)
@@ -211,7 +212,7 @@ fn run_worker(config: &MirrorConfig, output: &watch::Sender<MirrorUpdate>, stop:
                 publish_if_changed(h, config.quality, output, &mut previous_pixels);
             }
         }
-        std::thread::sleep(interval);
+        std::thread::sleep(interval.saturating_sub(frame_started.elapsed()));
     }
     if let Some(h) = hwnd.filter(|h| window::still_exists(*h) && window::is_parked(*h)) {
         window::unpark(h, &target, original_position);
