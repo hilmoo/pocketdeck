@@ -15,6 +15,7 @@ use std::{
     time::Duration,
 };
 
+use preset::TapCommand;
 use tokio::sync::watch;
 
 const STOP_GRACE: Duration = Duration::from_secs(2);
@@ -104,7 +105,11 @@ impl Subscription {
     pub async fn tap(&self, x: f64, y: f64) -> anyhow::Result<()> {
         let preset = self.mirror.config.preset;
         match preset.command_at(x, y) {
-            Some(command) => media_controls::run(preset.media_app_id(), command).await,
+            Some(TapCommand::Media(command)) => media_controls::run(preset.media_app_id(), command).await,
+            Some(TapCommand::SetSlider(slider)) => {
+                let hwnd = window::find(&preset.window()).ok_or_else(|| anyhow::anyhow!("mirrored window not found"))?;
+                window::set_wheel_slider(hwnd, slider)
+            }
             None => Ok(()),
         }
     }

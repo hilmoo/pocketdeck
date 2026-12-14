@@ -1,11 +1,13 @@
 use std::path::PathBuf;
 
-use super::virtual_display;
+use super::{preset::WheelSlider, virtual_display};
+
+use anyhow::anyhow;
 
 use windows::{
     core::{BOOL, PWSTR},
     Win32::{
-        Foundation::{CloseHandle, HWND, LPARAM, POINT, RECT},
+        Foundation::{CloseHandle, HWND, LPARAM, POINT, RECT, WPARAM},
         Graphics::Gdi::{MonitorFromPoint, MONITOR_DEFAULTTONEAREST},
         System::Threading::{
             OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
@@ -16,8 +18,9 @@ use windows::{
                 MDT_EFFECTIVE_DPI,
             },
             WindowsAndMessaging::{
-                EnumWindows, GetClassNameW, GetWindowRect, GetWindowTextW, GetWindowThreadProcessId, IsWindow,
+                EnumWindows, GetClassNameW, GetWindow, GetWindowRect, GetWindowTextW, GetWindowThreadProcessId, IsWindow,
                 IsWindowVisible, SetWindowPos, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER,
+                PostMessageW, GW_CHILD, WHEEL_DELTA, WM_MOUSEMOVE, WM_MOUSEWHEEL,
             },
         },
     },
@@ -72,6 +75,35 @@ pub fn find(target: &WindowMatch) -> Option<HWND> {
 
 pub fn still_exists(hwnd: HWND) -> bool {
     unsafe { IsWindow(Some(hwnd)).as_bool() && IsWindowVisible(hwnd).as_bool() }
+}
+
+/// Scrolls with posted messages, which leaves the mouse cursor where it is. The slider is emptied
+/// first because its current level cannot be read.
+pub fn set_wheel_slider(hwnd: HWND, slider: WheelSlider) -> anyhow::Result<()> {
+    // AWT draws into a child canvas, and that is the window that takes mouse input.
+    let canvas = unsafe { GetWindow(hwnd, GW_CHILD) }.unwrap_or(hwnd);
+    let area = rect(canvas).ok_or_else(|| anyhow!("window rectangle unavailable"))?;
+    let x = (f64::from(area.right - area.left) * slider.x) as i32;
+    let y = (f64::from(area.bottom - area.top) * slider.y) as i32;
+    let post = |message, wparam: usize, lparam| unsafe { PostMessageW(Some(canvas), message, WPARAM(wparam), lparam) };
+    let scroll = |delta: i32| {
+        // The notch delta is the signed high word of wparam, and the position is in screen coordinates.
+        let wparam = (delta << 16) as u32 as usize;
+        post(WM_MOUSEWHEEL, wparam, point_lparam(area.left + x, area.top + y))
+    };
+    // Hovers the slider first, as a real pointer would. Unlike the wheel, this takes client coordinates.
+    post(WM_MOUSEMOVE, 0, point_lparam(x, y))?;
+    for _ in 0..slider.steps {
+        scroll(-(WHEEL_DELTA as i32))?;
+    }
+    for _ in 0..(f64::from(slider.steps) * slider.level).round() as u16 {
+        scroll(WHEEL_DELTA as i32)?;
+    }
+    Ok(())
+}
+
+fn point_lparam(x: i32, y: i32) -> LPARAM {
+    LPARAM((((y as u32 & 0xFFFF) << 16) | (x as u32 & 0xFFFF)) as isize)
 }
 
 pub fn rect(hwnd: HWND) -> Option<RECT> {

@@ -110,7 +110,7 @@ The first page is the home page, so a page placed first opens straight into the 
 
 The Metrolist widget shows a live copy of the window. While a phone is watching, the real window is moved off-screen (`hide_on_pc`), and it returns when the phone leaves or the server quits. If the server is killed, the window is restored on the next start.
 
-Tapping previous, play/pause, next or the progress bar sends the matching Windows media command. The expand and close buttons are not forwarded: no input method tried can click the window without moving your mouse cursor (see `docs/MILESTONE0_FINDINGS.md`).
+Tapping previous, play/pause, next or the progress bar sends the matching Windows media command. Tapping the volume slider sets Metrolist's volume in 5% steps by sending scroll-wheel messages to the window, which does not move your mouse cursor. The expand and close buttons are not forwarded: no input method tried can click the window without moving your mouse cursor (see `docs/MILESTONE0_FINDINGS.md`).
 
 ### Sharper miniplayer
 

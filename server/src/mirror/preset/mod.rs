@@ -16,6 +16,23 @@ pub enum MediaCommand {
     SeekTo(f64),
 }
 
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum TapCommand {
+    Media(MediaCommand),
+    SetSlider(WheelSlider),
+}
+
+/// A slider of the mirrored window that is set by scrolling, because it ignores posted clicks and drags.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct WheelSlider {
+    /// Where to scroll, as fractions of the window width and height.
+    pub x: f64,
+    pub y: f64,
+    pub steps: u16,
+    /// From 0.0 (empty) to 1.0 (full).
+    pub level: f64,
+}
+
 /// A tappable area of the mirrored window, as fractions of its width and height.
 pub struct Region {
     pub left: f64,
@@ -23,7 +40,7 @@ pub struct Region {
     pub top: f64,
     pub bottom: f64,
     /// Receives the horizontal tap position as a fraction of the window width.
-    pub command: fn(f64) -> MediaCommand,
+    pub command: fn(f64) -> TapCommand,
 }
 
 pub struct PresetSpec {
@@ -80,7 +97,7 @@ impl Preset {
         self.0.aspect_ratio
     }
 
-    pub fn command_at(self, x: f64, y: f64) -> Option<MediaCommand> {
+    pub fn command_at(self, x: f64, y: f64) -> Option<TapCommand> {
         self.0
             .regions
             .iter()
