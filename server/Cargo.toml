@@ -30,7 +30,7 @@ rustls-pki-types = "1"
 axum-server = { version = "0.9.2", default-features = false, features = ["tls-rustls-no-provider"] }
 
 [dependencies.windows]
-version = "0.61"
+version = "0.101"
 features = [
     "Foundation",
     "Foundation_Collections",
